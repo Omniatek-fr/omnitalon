@@ -54,7 +54,7 @@ These times are estimates. The plan computes them again for your PC, and the tri
 Downloads are on the [releases page](https://github.com/Omniatek-fr/omnitalon/releases), with their checksums.
 
 - **Windows 11 (x64).** Run the installer. It needs no administrator rights. The program is not signed: Windows shows a warning. Compare the checksum of the file with `SHA256SUMS`, then choose *More info*, *Run anyway*. The zip archive needs no installation: open `omnitalonw.exe`.
-  - **If Smart App Control is on** (Windows Security, App & browser control), Windows blocks unsigned programs without a way around it. On our test machine it blocked the installer and `omnitalonw.exe`, and let `omnitalon.exe` from the zip archive run. Try that one. Its first start may be refused while Windows checks the file online: wait a minute and open it again. If it stays blocked, this beta cannot run on that PC. Do not turn the protection off for Omnitalon: some versions of Windows cannot turn it on again.
+  - **If Smart App Control is on** (Windows Security, App & browser control), Windows blocks unsigned programs without a way around it. It decides file by file. On our test machine it blocked the installer, `omnitalonw.exe` and the `omnitalon.exe` of this release, although it had accepted earlier builds of the same program. You can try `omnitalon.exe` from the zip archive; if it stays blocked, this beta cannot run on that PC. Do not turn the protection off for Omnitalon: some versions of Windows cannot turn it on again.
 - **Linux (x64, glibc 2.34 or later).** Unpack the archive and run `./install.sh`, as your own user.
 
 To look around without downloading any model: `omnitalon --demo`.
