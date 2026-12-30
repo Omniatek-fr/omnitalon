@@ -938,8 +938,15 @@ func (s *study) think() (Task, bool) {
 	}
 	var list []work
 	e := &entry{model: w.model, row: row, speed: w.speed}
+	// The questions of the triage first: they hold every family, and tell how long the whole would last.
+	order := slices.Clone(s.Bank.Triage)
+	for _, id := range s.Bank.All {
+		if !slices.Contains(order, id) {
+			order = append(order, id)
+		}
+	}
 	for pass := 1; pass <= s.passes && s.more(pass, row); pass++ {
-		for _, st := range questions(s.Bank.All, measure.Quality, pass) {
+		for _, st := range questions(order, measure.Quality, pass) {
 			list = append(list, work{w.cand, measure.Quality, body, row, st})
 		}
 		t, wait := s.next("quality", list)

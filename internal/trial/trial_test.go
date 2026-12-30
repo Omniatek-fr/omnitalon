@@ -523,6 +523,33 @@ func TestThoughts(t *testing.T) {
 	}
 }
 
+// In the real bank the families follow each other, the short answers first: the long ones must be seen in time.
+func TestLongThoughtsAreSeenWhateverTheOrder(t *testing.T) {
+	w := newWorld(t)
+	w.need.Need, w.offer = "reason", w.offer[:1]
+	w.offer[0].Thinking = "switchable"
+	w.bench.Profiles["a"] = demo.Profile{Read: 1000, Write: 20, Right: 0.9, Thinks: 100}
+	b := trial.Bank{Version: "1", Print: "1", Families: map[string]string{}}
+	for i := range 60 {
+		id := fmt.Sprintf("knowledge.%02d", i)
+		if i >= 24 {
+			id = fmt.Sprintf("reasoning.%02d", i)
+		}
+		b.All = append(b.All, id)
+		b.Families[id], _, _ = strings.Cut(id, ".")
+	}
+	b.Triage = append(slices.Clone(b.All[30:37]), b.All[:5]...)
+	w.deps.Bank = func(string, string) trial.Bank { return b }
+	w.deps.Bench = edited{w.bench, func(st measure.Step, r *measure.Reading) {
+		if st.Stage == measure.Quality && r.ThinkTokens > 0 && strings.HasPrefix(st.Item, "reasoning") {
+			r.WallS = 200
+		}
+	}}
+	if a := w.answer(); a.Winner.Think || notes(a) != "think.long" || w.count("true [] | quality question") > 12 {
+		t.Errorf("think %v, notes %s, %d questions with thoughts", a.Winner.Think, notes(a), w.count("true [] | quality question"))
+	}
+}
+
 // An engine that dies while the winner thinks says nothing of the model: the answer stays, and tells that the thoughts were not
 // compared.
 func TestThoughtsThatKillTheEngine(t *testing.T) {

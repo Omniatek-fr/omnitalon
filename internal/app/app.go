@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -302,18 +303,20 @@ func (a *App) owned() (map[string][]store.File, error) {
 	return out, nil
 }
 
-// forgetGone takes the files deleted by hand out of the table: what another program puts there later is not ours. The models
-// folder, two levels above the one of the file, tells them from those of a disk that is not plugged in.
+// forgetGone takes the files deleted by hand out of the table: what another program puts there later is not ours. A folder of
+// models that is missing or empty may be a disk that is not plugged in: its files stay in the table.
 func (a *App) forgetGone() {
 	files, err := a.store.Files()
 	if err != nil {
 		log.Print(err)
 	}
+	folder := a.settings().Folder
 	for _, f := range files {
 		if _, err := os.Lstat(f.Path); !errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if _, err := os.Stat(filepath.Dir(filepath.Dir(filepath.Dir(f.Path)))); err == nil {
+		_, err := os.Stat(filepath.Dir(f.Path))
+		if in, _ := os.ReadDir(folder); err == nil || len(in) > 0 && strings.HasPrefix(f.Path, filepath.Clean(folder)+string(filepath.Separator)) {
 			if err := a.store.RemoveFile(f.Path); err != nil {
 				log.Print(err)
 			}

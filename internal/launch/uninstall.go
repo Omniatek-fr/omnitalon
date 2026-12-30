@@ -132,6 +132,9 @@ func Uninstall(args []string, out io.Writer, load func() (Plan, error)) int {
 		return 1
 	}
 	r := plan.Apply(*models)
+	if plan.Unlisted {
+		fmt.Fprintln(out, "the list of the models cannot be read: they stay, in", plan.Folder, "or in the folder you chose")
+	}
 	for _, p := range r.Removed {
 		fmt.Fprintln(out, "removed", p)
 	}

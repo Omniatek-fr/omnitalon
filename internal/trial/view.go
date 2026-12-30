@@ -428,12 +428,17 @@ func (s *study) left(bps float64) int {
 			}
 		}
 		if m := last[0]; !s.thought && s.thinks(m) {
-			left := 0
 			_, row := s.thinking(m)
-			for pass := 1; pass <= rounds; pass++ {
-				left += missing(row, s.Bank.All, pass)
+			one := perQuestion(row, 4*of(m).question) // thoughts are longer than answers
+			first := missing(row, s.Bank.All, 1)
+			if all := len(s.Bank.All); !s.night() && one*float64(all) > float64(s.BudgetS) { // stopped after its first questions
+				total += one * float64(max(0, min(12, all)-(all-first)))
+			} else {
+				total += one * float64(first)
+				for pass := 2; pass <= rounds && (s.night() || s.SpentS+total < float64(s.BudgetS)); pass++ {
+					total += one * float64(missing(row, s.Bank.All, pass))
+				}
 			}
-			total += perQuestion(row, 4*of(m).question) * float64(left) // thoughts are longer than answers
 		}
 	}
 	m := last[0]
