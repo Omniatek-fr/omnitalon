@@ -2,6 +2,7 @@
 package trial
 
 import (
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -542,6 +543,26 @@ func (m *model) works(stage string, steps []measure.Step) (out []work) {
 
 func (m *model) slow() bool { return m.speed.done && m.speed.write < choice.MinTPS }
 
+// long tells whether the questions of a model would take more than the whole time of the Full formula: a model that spills out
+// of a small card, or that thinks at length. The questions of the triage tell, from the fourth one. seconds: one question.
+func (s *study) long(m *model) (seconds float64, yes bool) {
+	if s.express() || s.night() || m.row == nil {
+		return 0, false
+	}
+	var walls []float64
+	for _, st := range m.row.Steps {
+		if st.Kind == measure.Question && st.Pass == 1 && slices.Contains(s.Bank.Triage, st.Item) {
+			walls = append(walls, st.Reading.WallS)
+		}
+	}
+	if len(walls) < 4 {
+		return 0, false
+	}
+	slices.Sort(walls)
+	seconds = walls[len(walls)/2]
+	return seconds, seconds*float64(len(s.Bank.All)) > float64(s.BudgetS)
+}
+
 // wrong tells whether a model failed the triage, once it is over for it.
 func (s *study) wrong(m *model) bool {
 	return missing(m.row, s.Bank.Triage, 1) == 0 && choice.Wrong(m.score.asked, m.score.value)
@@ -554,16 +575,16 @@ func (s *study) suits() bool {
 	})
 }
 
-// triage measures every model at the context of the need. The questions of a slow model wait: they are asked only when no
-// quicker model is left.
+// triage measures every model at the context of the need. The questions of a slow model, and those that a long one has left,
+// wait: they are asked only when no quicker model is left, those of the long ones first.
 func (s *study) triage() (Task, bool) {
 	s.models = nil
 	for i := range s.Candidates {
 		s.models = append(s.models, s.model(&s.Candidates[i]))
 	}
 	short := questions(s.Bank.Triage, measure.Triage, 1)
-	var list, waiting []work
-	fast := false
+	var list, lasting, waiting []work
+	fast, usable := false, false
 	for _, m := range s.models {
 		if m.out != nil {
 			continue
@@ -571,6 +592,9 @@ func (s *study) triage() (Task, bool) {
 		list = append(list, m.works(measure.Triage, s.speedSteps(measure.Triage))...)
 		if m.slow() {
 			waiting = append(waiting, m.works(measure.Triage, short)...)
+		} else if _, long := s.long(m); long {
+			usable = usable || !s.wrong(m)
+			lasting = append(lasting, m.works(measure.Triage, short)...)
 		} else {
 			fast = fast || !s.wrong(m)
 			list = append(list, m.works(measure.Triage, short)...)
@@ -580,7 +604,10 @@ func (s *study) triage() (Task, bool) {
 		if s.spares {
 			return Task{}, false // the next model may be quicker
 		}
-		list = append(list, waiting...)
+		list = append(list, lasting...)
+		if !usable {
+			list = append(list, waiting...)
+		}
 	}
 	if t, wait := s.next("triage", list); wait {
 		return t, true
@@ -609,6 +636,7 @@ func (s *study) triage() (Task, bool) {
 	if !alive && s.spares {
 		return Task{}, false
 	}
+	s.dropLong()
 	if !alive {
 		return Task{Kind: Fail, Phase: "triage", Fault: fault.New("trial.nobody", nil, "models", len(s.models))}, true
 	}
@@ -620,6 +648,29 @@ func (s *study) triage() (Task, bool) {
 		}
 	}
 	return Task{}, false
+}
+
+// dropLong puts aside the models whose questions would outlast the formula, when a quicker one is left. When they all would,
+// the best one stays alone.
+func (s *study) dropLong() {
+	var longs []*model
+	quick := false
+	for _, m := range s.alive() {
+		if _, long := s.long(m); long {
+			longs = append(longs, m)
+		} else {
+			quick = true
+		}
+	}
+	best := ""
+	if !quick && len(longs) > 0 {
+		best = choice.Finalists(s.priority(), s.triaged(), 1)[0]
+	}
+	for _, m := range longs {
+		if seconds, _ := s.long(m); id(m.row) != best {
+			m.out = fault.New("model.long", nil, "seconds", math.Round(seconds))
+		}
+	}
 }
 
 // candidate is a model for the rules. Its ID is the one of its configuration.

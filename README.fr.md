@@ -41,7 +41,7 @@ Si une des lignes non vérifiées est ton PC, ton retour compte beaucoup : voir 
 | Formule | Contenu | Durée prévue avec une carte graphique, hors téléchargement |
 |---|---|---|
 | Express | un modèle, ou les suivants s'il ne convient pas : vitesse, réglages, et 12 questions qui donnent une idée de la qualité | environ 25 min |
-| Complet | trois modèles au plus, vitesse et qualité, réglages du meilleur | environ 1 h |
+| Complet | trois modèles au plus, vitesse et qualité, réglages du meilleur. Un modèle trop long pour cette heure cède la place à un plus rapide | environ 1 h, plus sur un PC lent |
 | Nuit | six modèles au plus, mesures plus précises | plusieurs heures |
 
 Ces durées sont des estimations. Le plan les recalcule pour ton PC, puis l'essai les corrige avec ses mesures.

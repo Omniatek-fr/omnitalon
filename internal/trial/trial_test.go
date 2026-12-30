@@ -285,6 +285,20 @@ func TestOutcomes(t *testing.T) {
 		}, func(w *world, a api.Answer) bool {
 			return !a.AllSlow && a.Winner.Model == "b" && outs(a) == "a:model.slow" && w.count("a cuda13 8192 false [] | triage question") == 0
 		}},
+		{"one is too long for Full, and is asked no more than four questions", func(w *world) {
+			w.bench.Profiles["a"] = demo.Profile{Read: 1000, Write: 9, Right: 0.95, Thinks: 3000}
+			w.offer[0].Thinking = "always"
+		}, func(w *world, a api.Answer) bool {
+			return a.Winner.Model == "b" && outs(a) == "a:model.long" && w.count("a cuda13 8192 true [] | triage question") == 4 && w.count("a cuda13 8192 true [] | quality question") == 0
+		}},
+		{"all too long: the best one goes on alone", func(w *world) {
+			for i, id := range []string{"a", "b"} {
+				w.bench.Profiles[id] = demo.Profile{Read: 1000, Write: 9, Right: 0.95 - 0.35*float64(i), Thinks: 3000}
+				w.offer[i].Thinking = "always"
+			}
+		}, func(w *world, a api.Answer) bool {
+			return a.Winner.Model == "a" && a.Winner.Asked >= asked && outs(a) == "b:model.long" && w.count("b cuda13 8192 true [] | quality question") == 0
+		}},
 		{"most answers are wrong", func(w *world) {
 			w.bench.Profiles["b"] = demo.Profile{Read: 1000, Write: 40, Right: 0.1}
 		}, func(w *world, a api.Answer) bool {

@@ -41,7 +41,7 @@ If one of the lines that are not verified is your PC, your report is worth a lot
 | Formula | Content | Expected time with a graphics card, downloads excluded |
 |---|---|---|
 | Express | one model, or the next ones if it does not suit: speed, settings, and 12 questions that give a rough idea of the quality | about 25 min |
-| Full | up to three models, their speed and quality, the settings of the best one | about 1 h |
+| Full | up to three models, their speed and quality, the settings of the best one. A model too long for this hour gives way to a quicker one | about 1 h, more on a slow PC |
 | Night | up to six models, more precise measures | several hours |
 
 These times are estimates. The plan computes them again for your PC, and the trial corrects them with its measures.

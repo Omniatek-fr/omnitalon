@@ -363,7 +363,10 @@ func (s *study) left(bps float64) int {
 		return -1
 	}
 
-	slow := func(m *model) bool { return m.speed.write >= 0 && m.speed.write < choice.MinTPS } // known before the readings
+	slow := func(m *model) bool { // known before the readings
+		_, long := s.long(m)
+		return long || m.speed.write >= 0 && m.speed.write < choice.MinTPS
+	}
 	quick := slices.ContainsFunc(s.models, func(m *model) bool { return m.out == nil && !slow(m) && !s.wrong(m) })
 	total := 0.0
 	var active []*model
@@ -393,6 +396,11 @@ func (s *study) left(bps float64) int {
 		return -1
 	}
 
+	if all := active; quick { // the slow ones will be put aside
+		active = slices.DeleteFunc(slices.Clone(all), slow)
+	} else if slices.ContainsFunc(all, func(m *model) bool { _, long := s.long(m); return long }) {
+		active = []*model{slices.MaxFunc(all, func(a, b *model) int { return cmp.Compare(a.score.value, b.score.value) })}
+	}
 	last := active[:1]
 	if s.winner != nil {
 		last = []*model{s.winner.model}
