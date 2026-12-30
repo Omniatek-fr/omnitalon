@@ -111,6 +111,13 @@ func full(err error) error {
 	return err
 }
 
+// Unusable tells whether the database can never be read by this version: damaged, not a database, or of a newer version. A
+// full disk or a file in use is another matter.
+func Unusable(err error) bool {
+	var f *fault.Fault
+	return errors.Is(err, sqlite3.CORRUPT) || errors.Is(err, sqlite3.NOTADB) || errors.As(err, &f) && f.Code == "store.newer"
+}
+
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
 // text is the JSON of v, or NULL for a nil pointer or a nil list.

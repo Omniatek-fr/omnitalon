@@ -235,6 +235,7 @@ func (a *App) PC(ctx context.Context, again bool) (api.PC, error) {
 		age = 0
 	}
 	m := a.machine(ctx, age)
+	a.forgetGone()
 	present, err := a.present()
 	if err != nil {
 		return api.PC{}, a.failed(err)
@@ -299,6 +300,25 @@ func (a *App) owned() (map[string][]store.File, error) {
 		}
 	}
 	return out, nil
+}
+
+// forgetGone takes the files deleted by hand out of the table: what another program puts there later is not ours. The models
+// folder, two levels above the one of the file, tells them from those of a disk that is not plugged in.
+func (a *App) forgetGone() {
+	files, err := a.store.Files()
+	if err != nil {
+		log.Print(err)
+	}
+	for _, f := range files {
+		if _, err := os.Lstat(f.Path); !errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Dir(filepath.Dir(filepath.Dir(f.Path)))); err == nil {
+			if err := a.store.RemoveFile(f.Path); err != nil {
+				log.Print(err)
+			}
+		}
+	}
 }
 
 // name is the one of the list, or the id of a model that is not in it any more.

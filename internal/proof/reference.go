@@ -42,7 +42,7 @@ func readLines[T any](path string) ([]T, error) {
 	return out, nil
 }
 
-// timedReference scores the private reference set once and gives the three checks that depend on it. The time of the
+// timedReference scores the reference set (--ref) once and gives the three checks that depend on it. The time of the
 // scoring is in "scores".
 func timedReference(ctx context.Context, box *sandbox.Box, dir string) (scores, python, sql Check) {
 	begin := time.Now()

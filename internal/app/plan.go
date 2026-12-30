@@ -15,6 +15,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/engine"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
 	"github.com/Omniatek-fr/omnitalon/internal/hardware"
+	"github.com/Omniatek-fr/omnitalon/internal/measure"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
 )
 
@@ -476,7 +477,7 @@ func estimates(need api.Need, ctx int, picks []models.Choice, shown []api.Planne
 	e := choice.Exchanges[need.Need]
 	type runner struct {
 		pace
-		think bool
+		think, switches bool // always thinks; can be asked to
 	}
 	speeds := func(p pace) float64 {
 		return (3*256+2*64)/p.write + float64(4000+e.Read)/p.read
@@ -494,12 +495,12 @@ func estimates(need api.Need, ctx int, picks []models.Choice, shown []api.Planne
 		if formula == need.Formula { // what the user kept
 			for _, x := range shown {
 				if !x.Removed && !x.Spare {
-					rs = append(rs, runner{paceOf(x.Offer, x.Fit), x.Offer.Thinking == "always"})
+					rs = append(rs, runner{paceOf(x.Offer, x.Fit), x.Offer.Thinking == "always", x.Offer.Thinking == "switchable"})
 				}
 			}
 		} else {
 			for _, x := range picks[:min(len(picks), most[formula])] {
-				rs = append(rs, runner{paceOf(x.Offer, x.Fit.Code), x.Offer.Thinking == "always"})
+				rs = append(rs, runner{paceOf(x.Offer, x.Fit.Code), x.Offer.Thinking == "always", x.Offer.Thinking == "switchable"})
 			}
 		}
 		if len(rs) == 0 {
@@ -512,6 +513,12 @@ func estimates(need api.Need, ctx int, picks []models.Choice, shown []api.Planne
 		}
 		if formula != "express" {
 			last := rs[:min(2, len(rs))]
+			if formula == "full" { // a model whose questions would outlast the formula is put aside, unless there is no other
+				quick := slices.DeleteFunc(slices.Clone(rs), func(r runner) bool { return 60*question(r) > 3600 })
+				if last = quick[:min(2, len(quick))]; len(last) == 0 {
+					last = rs[:1]
+				}
+			}
 			onePass := 0.0
 			for _, r := range last {
 				total -= 12 * question(r) // they count in the first pass
@@ -524,6 +531,17 @@ func estimates(need api.Need, ctx int, picks []models.Choice, shown []api.Planne
 			for range 2 {
 				if formula == "night" || total < 3600 {
 					total += onePass
+				}
+			}
+			if need.Need == measure.Reason && last[0].switches { // measured with its thoughts too
+				r := last[0]
+				r.think = true
+				if one := question(r); formula == "night" {
+					total += 3 * 60 * one
+				} else if 60*one > 3600 {
+					total += 12 * one // stopped after its first questions
+				} else {
+					total += 60 * one
 				}
 			}
 			if formula == "night" {

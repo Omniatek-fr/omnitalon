@@ -14,13 +14,13 @@ Aucune connaissance des moteurs, de la compression ou des lignes de commande n'e
 
 ## État de la bêta
 
-Voici ce qui est vérifié sur de vrais PC avec les versions jusqu'à 0.1.0-beta.3, et ce qui ne l'est pas :
+Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.3, et ce qui ne l'est pas :
 
 | | État |
 |---|---|
-| Windows 11 26H2, sans carte graphique | **Vérifié** : installeur, interface dans Edge, essai tué en plein milieu puis repris, essai Express jusqu'à sa réponse, lancement du modèle et sa page de discussion |
-| Linux avec une NVIDIA RTX 2070 SUPER | **Vérifié** : un essai Complet entier de trois modèles sur la carte, avec CUDA |
-| Linux, sans carte graphique | **Vérifié** : téléchargement, essai tué en plein milieu puis repris, réponse, lancement, discussion, arrêt, désinstallation ; interface dans Chromium |
+| Windows 11 26H2, sans carte graphique (machine virtuelle) | **Vérifié** : installeur, interface dans Edge, essai tué en plein milieu puis repris, essai Express jusqu'à sa réponse, lancement du modèle et sa page de discussion |
+| Linux avec une NVIDIA RTX 2070 SUPER (PC, dans un conteneur) | **Vérifié** : deux essais Complet entiers de trois modèles chacun, discussion et code, avec CUDA, sur la carte et en débordant dans la mémoire vive |
+| Linux, sans carte graphique (conteneur) | **Vérifié** : téléchargement, essai tué en plein milieu puis repris, réponse, lancement, discussion, arrêt, désinstallation ; interface dans Chromium |
 | Windows avec une carte graphique | **Non vérifié** |
 | Cartes AMD et Intel, cartes intégrées | **Non vérifié** : la lecture de leur mémoire vient de la documentation des systèmes |
 | Windows 10 | **Non vérifié** |
@@ -54,7 +54,7 @@ Ces durées sont des estimations. Le plan les recalcule pour ton PC, puis l'essa
 Les téléchargements sont sur la [page des versions](https://github.com/Omniatek-fr/omnitalon/releases), avec leurs empreintes.
 
 - **Windows 11 (x64).** Lance l'installeur. Il ne demande pas de droits d'administrateur. Le programme n'est pas signé : Windows affiche un avertissement. Compare l'empreinte du fichier avec `SHA256SUMS`, puis choisis *Informations complémentaires*, *Exécuter quand même*. L'archive zip se passe d'installation : ouvre `omnitalonw.exe`.
-  - **Si le Contrôle intelligent des applications est activé** (Sécurité Windows, Contrôle des applications et du navigateur), Windows bloque les programmes non signés, sans moyen de passer outre. Sur notre PC d'essai, il a bloqué l'installeur et `omnitalonw.exe`, et laissé passer `omnitalon.exe` de l'archive zip. Essaie celui-là ; s'il est bloqué aussi, cette bêta ne peut pas tourner sur ce PC. Ne coupe pas cette protection pour Omnitalon : certaines versions de Windows ne permettent pas de la réactiver.
+  - **Si le Contrôle intelligent des applications est activé** (Sécurité Windows, Contrôle des applications et du navigateur), Windows bloque les programmes non signés, sans moyen de passer outre. Sur notre machine d'essai, il a bloqué l'installeur et `omnitalonw.exe`, et laissé passer `omnitalon.exe` de l'archive zip. Essaie celui-là. Son premier lancement peut être refusé le temps que Windows vérifie le fichier en ligne : attends une minute et ouvre-le de nouveau. S'il reste bloqué, cette bêta ne peut pas tourner sur ce PC. Ne coupe pas cette protection pour Omnitalon : certaines versions de Windows ne permettent pas de la réactiver.
 - **Linux (x64, glibc 2.34 ou plus récente).** Décompresse l'archive et lance `./install.sh`, avec ton propre compte.
 
 Pour visiter sans télécharger de modèle : `omnitalon --demo`.
@@ -84,7 +84,7 @@ Le code écrit par les modèles testés s'exécute en WebAssembly, dans un proce
 
 ## Donner ton avis
 
-*Partager ma fiche* et *Signaler un problème* te montrent un texte sans ton nom, ni celui de ton PC, ni tes dossiers. Tu peux le modifier. Il quitte ton PC seulement si tu le copies ou si tu envoies toi-même le formulaire GitHub. `omnitalon diag` affiche ce que le programme lit de tes cartes : c'est utile quand une carte n'est pas reconnue.
+*Partager ma fiche* et *Signaler un problème* te montrent un texte sans ton nom, ni celui de ton PC, ni tes dossiers. Tu peux le modifier. Il quitte ton PC seulement si tu le copies ou si tu ouvres le formulaire GitHub, qui le reçoit déjà rempli ; il devient public quand tu envoies le formulaire. `omnitalon diag` affiche ce que le programme lit de tes cartes : c'est utile quand une carte n'est pas reconnue.
 
 ## Compiler
 
@@ -105,4 +105,4 @@ CGO_ENABLED=0 go build ./cmd/omnitalon
 - [wazero](https://github.com/tetratelabs/wazero), [CPython](https://www.python.org/), [SQLite](https://sqlite.org/) avec [go-sqlite3](https://github.com/ncruces/go-sqlite3), [React](https://react.dev/), [Apache ECharts](https://echarts.apache.org/) et [Archivo](https://github.com/Omnibus-Type/Archivo).
 - Les personnes qui publient des modèles ouverts.
 
-Tous les composants et leurs licences : [THIRD_PARTY.md](THIRD_PARTY.md). Omnitalon est sous [licence MIT](LICENSE) ; chaque modèle a la sienne, affichée dans le plan.
+Tous les composants et leurs licences : [THIRD_PARTY.md](THIRD_PARTY.md). Omnitalon est sous [licence MIT](LICENSE) ; chaque modèle a la sienne, que le plan affiche quand elle pose des conditions.

@@ -29,7 +29,8 @@ func LaunchArgs(trialID int64) []string {
 
 // ShortcutProgram is the absolute path of the program a shortcut runs. A relative self (os.Args[0] as typed at the
 // prompt, "omnitalon" or ".\\omnitalon.exe") is replaced by the running executable. On Windows the build without
-// console that sits next to it wins when it is there, so that a double click opens no black window.
+// console that sits next to it wins when it is there, so that a double click opens no black window; not under Smart App
+// Control, which may refuse it: the program that runs was accepted.
 func ShortcutProgram(self string) string {
 	if !filepath.IsAbs(self) {
 		if exe, err := os.Executable(); err == nil {
@@ -41,7 +42,7 @@ func ShortcutProgram(self string) string {
 	if real, err := filepath.EvalSymlinks(self); err == nil {
 		self = real
 	}
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" && !smartAppControl() {
 		gui := filepath.Join(filepath.Dir(self), "omnitalonw.exe")
 		if st, err := os.Stat(gui); err == nil && st.Mode().IsRegular() {
 			return gui

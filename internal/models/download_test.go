@@ -78,11 +78,11 @@ func newFixture(t *testing.T, files map[string]int) (*fixture, Offer) {
 		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(blob))
 	}))
 	t.Cleanup(fx.srv.Close)
-	oldBase, oldBackoff, oldFree := baseURL, backoff, freeBytes
-	baseURL = fx.srv.URL
+	oldBase, oldBackoff, oldFree := HubURL, backoff, freeBytes
+	HubURL = fx.srv.URL
 	backoff = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
 	freeBytes = func(string) int64 { return 1 << 40 }
-	t.Cleanup(func() { baseURL, backoff, freeBytes = oldBase, oldBackoff, oldFree })
+	t.Cleanup(func() { HubURL, backoff, freeBytes = oldBase, oldBackoff, oldFree })
 	return fx, o
 }
 
@@ -117,7 +117,7 @@ func TestDownloadResumes(t *testing.T) {
 	fx.serve = cutAfter(1_500_000)
 	dir := t.TempDir()
 	var lastDone, lastTotal int64
-	paths, err := Download(context.Background(), dir, o, func(done, total, _ int64) { lastDone, lastTotal = done, total })
+	paths, err := fetchAll(context.Background(), dir, o, func(done, total, _ int64) { lastDone, lastTotal = done, total })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestDownloadResumes(t *testing.T) {
 	if string(got) != string(fx.blobs["m.gguf"]) {
 		t.Error("content differs")
 	}
-	if _, err := os.Stat(want + ".part"); err == nil {
+	if _, err := os.Stat(want + PartSuffix); err == nil {
 		t.Error("the part is still there")
 	}
 	if fx.count() != 2 || fx.ranges()[0] != "" || !strings.HasPrefix(fx.ranges()[1], "bytes=") || fx.ranges()[1] == "bytes=0-" {
@@ -139,7 +139,7 @@ func TestDownloadResumes(t *testing.T) {
 		t.Errorf("progress ends at %d of %d", lastDone, lastTotal)
 	}
 	// A second call finds the file complete and fetches nothing.
-	if _, err := Download(context.Background(), dir, o, nil); err != nil || fx.count() != 2 {
+	if _, err := fetchAll(context.Background(), dir, o, nil); err != nil || fx.count() != 2 {
 		t.Errorf("second call: %v, %d requests", err, fx.count())
 	}
 }
@@ -149,8 +149,8 @@ func TestDownloadResumesAPartFromAnotherRun(t *testing.T) {
 	dir := t.TempDir()
 	dest := Dest(dir, o, o.Files[0])
 	os.MkdirAll(filepath.Dir(dest), 0o755)
-	os.WriteFile(dest+".part", fx.blobs["m.gguf"][:700_000], 0o644)
-	if _, err := Download(context.Background(), dir, o, nil); err != nil {
+	os.WriteFile(dest+PartSuffix, fx.blobs["m.gguf"][:700_000], 0o644)
+	if _, err := fetchAll(context.Background(), dir, o, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fx.count() != 1 || fx.ranges()[0] != "bytes=700000-" {
@@ -167,13 +167,18 @@ func TestDownloadNeverReplacesAFileThatCame(t *testing.T) {
 		os.WriteFile(dest, []byte("of another program"), 0o644)
 		return false
 	}
-	_, err := Download(context.Background(), dir, o, nil)
+	_, err := fetchAll(context.Background(), dir, o, nil)
 	if f := fault.Of(err); err == nil || f.Params["reason"] != "exists" {
 		t.Errorf("fault %v", err)
 	}
 	if b, _ := os.ReadFile(dest); string(b) != "of another program" {
 		t.Errorf("the file was replaced (%d bytes)", len(b))
 	}
+}
+
+// fetchAll is Download for a folder where nothing is ours.
+func fetchAll(ctx context.Context, dir string, o Offer, p Progress) ([]string, error) {
+	return Download(ctx, dir, o, p, Guard{})
 }
 
 type slowRead struct {
@@ -208,10 +213,10 @@ func TestResumeWithADigestSlowerThanTheStall(t *testing.T) {
 	dir := t.TempDir()
 	dest := Dest(dir, o, o.Files[0])
 	os.MkdirAll(filepath.Dir(dest), 0o755)
-	os.WriteFile(dest+".part", fx.blobs["m.gguf"][:4<<20], 0o644)
+	os.WriteFile(dest+PartSuffix, fx.blobs["m.gguf"][:4<<20], 0o644)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := Download(ctx, dir, o, nil); err != nil {
+	if _, err := fetchAll(ctx, dir, o, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fx.count() != 1 || fx.ranges()[0] != "bytes=4194304-" {
@@ -237,7 +242,7 @@ func TestASilentServerIsDropped(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := Download(ctx, t.TempDir(), o, nil); err != nil {
+	if _, err := fetchAll(ctx, t.TempDir(), o, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fx.count() != 2 || fx.ranges()[1] != "bytes=1000-" {
@@ -250,7 +255,7 @@ func TestACutDoesNotHashAgain(t *testing.T) {
 	fx, o := newFixture(t, map[string]int{"m.gguf": 3 << 20})
 	fx.serve = cutAfter(1_500_000)
 	opened := slowDisk(t, 0)
-	if _, err := Download(context.Background(), t.TempDir(), o, nil); err != nil {
+	if _, err := fetchAll(context.Background(), t.TempDir(), o, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fx.count() != 2 || *opened != 0 {
@@ -267,14 +272,14 @@ func TestTheCheckShowsProgress(t *testing.T) {
 			dir := t.TempDir()
 			dest := Dest(dir, o, o.Files[0])
 			os.MkdirAll(filepath.Dir(dest), 0o755)
-			file := dest + ".part"
+			file := dest + PartSuffix
 			if have == 8<<20 {
 				file = dest
 			}
 			os.WriteFile(file, fx.blobs["m.gguf"][:have], 0o644)
 			var during int
 			last := int64(-1)
-			_, err := Download(context.Background(), dir, o, func(done, total, speed int64) {
+			_, err := fetchAll(context.Background(), dir, o, func(done, total, speed int64) {
 				if done < last {
 					t.Errorf("went back from %d to %d", last, done)
 				}
@@ -299,9 +304,9 @@ func TestDownloadDropsATooLongPart(t *testing.T) {
 	dir := t.TempDir()
 	dest := Dest(dir, o, o.Files[0])
 	os.MkdirAll(filepath.Dir(dest), 0o755)
-	os.WriteFile(dest+".part", make([]byte, 2<<20), 0o644)
+	os.WriteFile(dest+PartSuffix, make([]byte, 2<<20), 0o644)
 	last := int64(-1)
-	if _, err := Download(context.Background(), dir, o, func(d, _, _ int64) { last = d }); err != nil {
+	if _, err := fetchAll(context.Background(), dir, o, func(d, _, _ int64) { last = d }); err != nil {
 		t.Fatal(err)
 	}
 	if fx.ranges()[0] != "" || last != 1<<20 {
@@ -318,9 +323,9 @@ func TestDownloadRestartsWhenTheServerIgnoresRange(t *testing.T) {
 	dir := t.TempDir()
 	dest := Dest(dir, o, o.Files[0])
 	os.MkdirAll(filepath.Dir(dest), 0o755)
-	os.WriteFile(dest+".part", fx.blobs["m.gguf"][:1000], 0o644)
+	os.WriteFile(dest+PartSuffix, fx.blobs["m.gguf"][:1000], 0o644)
 	var last int64
-	if _, err := Download(context.Background(), dir, o, func(d, _, _ int64) { last = d }); err != nil {
+	if _, err := fetchAll(context.Background(), dir, o, func(d, _, _ int64) { last = d }); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(dest); string(got) != string(fx.blobs["m.gguf"]) || last != 1<<20 {
@@ -332,7 +337,7 @@ func TestDownloadNeedsRoom(t *testing.T) {
 	fx, o := newFixture(t, map[string]int{"m.gguf": 1 << 20})
 	need := int64(1<<20) + int64(DiskReserveMiB)<<20
 	freeBytes = func(string) int64 { return need - 1 }
-	_, err := Download(context.Background(), t.TempDir(), o, nil)
+	_, err := fetchAll(context.Background(), t.TempDir(), o, nil)
 	f := fault.Of(err)
 	if f.Code != "disk.room" || f.Params["need_mib"] != int64(DiskReserveMiB+1) || f.Params["free_mib"] != (need-1)>>20 {
 		t.Fatalf("%v %+v", err, f.Params)
@@ -341,14 +346,14 @@ func TestDownloadNeedsRoom(t *testing.T) {
 		t.Error("a byte was asked for before the room was checked")
 	}
 	freeBytes = func(string) int64 { return need }
-	if _, err := Download(context.Background(), t.TempDir(), o, nil); err != nil {
+	if _, err := fetchAll(context.Background(), t.TempDir(), o, nil); err != nil {
 		t.Errorf("exactly enough room: %v", err)
 	}
 	// What is already there is not counted again: a part of 1 MiB of 1 MiB needs the reserve only... and nothing if complete.
 	dir := t.TempDir()
-	Download(context.Background(), dir, o, nil)
+	fetchAll(context.Background(), dir, o, nil)
 	freeBytes = func(string) int64 { return 0 }
-	if _, err := Download(context.Background(), dir, o, nil); err != nil {
+	if _, err := fetchAll(context.Background(), dir, o, nil); err != nil {
 		t.Errorf("complete file on a full disk: %v", err)
 	}
 }
@@ -388,19 +393,19 @@ func TestDiskFullIsClear(t *testing.T) {
 	}
 	t.Cleanup(func() { openPart = old })
 	dir := t.TempDir()
-	_, err := Download(context.Background(), dir, o, nil)
+	_, err := fetchAll(context.Background(), dir, o, nil)
 	if f := fault.Of(err); f.Code != "disk.full" {
 		t.Fatalf("%v", err)
 	}
 	if fx.count() != 1 {
 		t.Errorf("a full disk was retried: %d requests", fx.count())
 	}
-	part := Dest(dir, o, o.Files[0]) + ".part"
+	part := Dest(dir, o, o.Files[0]) + PartSuffix
 	if fi, err := os.Stat(part); err != nil || fi.Size() != 600_000 {
 		t.Fatalf("the part is kept for the resume: %v %v", fi, err)
 	}
 	openPart = old // room again
-	if _, err := Download(context.Background(), dir, o, nil); err != nil {
+	if _, err := fetchAll(context.Background(), dir, o, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fx.ranges()[1] != "bytes=600000-" {
@@ -413,7 +418,7 @@ func TestTwoPartModel(t *testing.T) {
 	dir := t.TempDir()
 	var calls int
 	var last, total int64
-	paths, err := Download(context.Background(), dir, o, func(d, tot, _ int64) {
+	paths, err := fetchAll(context.Background(), dir, o, func(d, tot, _ int64) {
 		calls++
 		if d < last-(2<<20) || d > tot {
 			t.Errorf("progress %d of %d after %d", d, tot, last)
@@ -438,11 +443,11 @@ func TestDownloadChecksTheDigest(t *testing.T) {
 	fx, o := newFixture(t, map[string]int{"m.gguf": 1 << 20})
 	o.Files[0].SHA256 = strings.Repeat("0", 64)
 	dir := t.TempDir()
-	_, err := Download(context.Background(), dir, o, nil)
+	_, err := fetchAll(context.Background(), dir, o, nil)
 	if f := fault.Of(err); f.Code != "model.download" || f.Params["reason"] != "digest" {
 		t.Fatalf("%v", err)
 	}
-	for _, p := range []string{Dest(dir, o, o.Files[0]), Dest(dir, o, o.Files[0]) + ".part"} {
+	for _, p := range []string{Dest(dir, o, o.Files[0]), Dest(dir, o, o.Files[0]) + PartSuffix} {
 		if _, err := os.Stat(p); err == nil {
 			t.Errorf("%s kept", p)
 		}
@@ -453,19 +458,19 @@ func TestDownloadChecksTheDigest(t *testing.T) {
 func TestDownloadFaults(t *testing.T) {
 	fx, o := newFixture(t, map[string]int{"m.gguf": 1 << 20})
 	o.Files[0].Path = "absent.gguf"
-	_, err := Download(context.Background(), t.TempDir(), o, nil)
+	_, err := fetchAll(context.Background(), t.TempDir(), o, nil)
 	if f := fault.Of(err); f.Code != "model.download" || f.Params["status"] != 404 || fx.count() != 1 {
 		t.Errorf("404: %v after %d requests", err, fx.count())
 	}
 	fx.reset()
 	o.Files[0].Path = "../up.gguf"
-	if _, err := Download(context.Background(), t.TempDir(), o, nil); fault.Of(err).Code != "model.download" || fx.count() != 0 {
+	if _, err := fetchAll(context.Background(), t.TempDir(), o, nil); fault.Of(err).Code != "model.download" || fx.count() != 0 {
 		t.Errorf("unsafe path: %v", err)
 	}
 	// A server that always cuts: a few tries, then net.offline.
 	fx2, o2 := newFixture(t, map[string]int{"m.gguf": 1 << 20})
 	fx2.serve = func(w http.ResponseWriter, r *http.Request, _ []byte, _ int) bool { panic(http.ErrAbortHandler) }
-	if _, err := Download(context.Background(), t.TempDir(), o2, nil); fault.Of(err).Code != "net.offline" || fx2.count() != len(backoff)+1 {
+	if _, err := fetchAll(context.Background(), t.TempDir(), o2, nil); fault.Of(err).Code != "net.offline" || fx2.count() != len(backoff)+1 {
 		t.Errorf("offline: %v after %d requests", err, fx2.count())
 	}
 }
@@ -484,7 +489,7 @@ func TestCancelIsQuick(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	dir := t.TempDir()
-	go func() { _, err := Download(ctx, dir, o, nil); done <- err }()
+	go func() { _, err := fetchAll(ctx, dir, o, nil); done <- err }()
 	<-started
 	time.Sleep(100 * time.Millisecond)
 	at := time.Now()
@@ -497,7 +502,7 @@ func TestCancelIsQuick(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("still running 2 s after the cancel")
 	}
-	if fi, err := os.Stat(Dest(dir, o, o.Files[0]) + ".part"); err != nil || fi.Size() != 1000 {
+	if fi, err := os.Stat(Dest(dir, o, o.Files[0]) + PartSuffix); err != nil || fi.Size() != 1000 {
 		t.Errorf("the part is kept: %v %v", fi, err)
 	}
 }

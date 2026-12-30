@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
 	"github.com/Omniatek-fr/omnitalon/internal/instance"
 	"github.com/Omniatek-fr/omnitalon/internal/launch"
+	"github.com/Omniatek-fr/omnitalon/internal/models"
 	"github.com/Omniatek-fr/omnitalon/internal/share"
 	"github.com/Omniatek-fr/omnitalon/internal/store"
 )
@@ -288,26 +290,29 @@ func UninstallPlan(dir string) (launch.Plan, error) {
 	if _, err := os.Stat(DatabasePath(dir)); err != nil {
 		return p, nil // never started
 	}
-	s, err := store.Open(DatabasePath(dir))
-	if err != nil { // damaged, or of a newer version: the models that it lists stay, the rest goes
+	err := listed(&p)
+	if store.Unusable(err) { // the models that it lists stay, and are named; the rest goes
 		log.Printf("uninstall: %v", err)
-		return p, nil
+		p.Unlisted, err = true, nil
+	}
+	return p, err
+}
+
+// listed adds to the plan what the database holds.
+func listed(p *launch.Plan) error {
+	s, err := store.Open(DatabasePath(p.Data))
+	if err != nil {
+		return err
 	}
 	p.Close = s.Close
-	a := &App{dir: dir, store: s}
+	a := &App{dir: p.Data, store: s}
 	p.Folder = a.settings().Folder
-	if p.Models, err = (table{s}).Files(); err != nil {
-		return p, err
-	}
-	if _, err := s.Setting(keyShortcuts, &p.Shortcuts); err != nil {
-		return p, err
-	}
 	var begun []string
-	if _, err := s.Setting(keyDownloads, &begun); err != nil {
-		return p, err
-	}
+	_, err1 := s.Setting(keyShortcuts, &p.Shortcuts)
+	_, err2 := s.Setting(keyDownloads, &begun)
 	for _, path := range begun { // what a download that did not end left; a whole file there may be of another program
-		p.Parts = append(p.Parts, path+".part")
+		p.Parts = append(p.Parts, path+models.PartSuffix)
 	}
-	return p, nil
+	p.Models, err = table{s}.Files()
+	return errors.Join(err, err1, err2)
 }

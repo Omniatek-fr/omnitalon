@@ -2,6 +2,7 @@ package trial
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -559,7 +560,8 @@ func (s *study) families(row *store.Config, passes int) []api.Family {
 		}
 	}
 	var out []api.Family
-	for id, q := range byQuestion {
+	for _, id := range slices.Sorted(maps.Keys(byQuestion)) {
+		q := byQuestion[id]
 		name := s.Bank.Families[id]
 		if name == "" { // a question that the bank does not hold any more
 			name, _, _ = strings.Cut(id, ".")

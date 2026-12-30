@@ -299,6 +299,14 @@ func TestOutcomes(t *testing.T) {
 		}, func(w *world, a api.Answer) bool {
 			return a.Winner.Model == "a" && a.Winner.Asked >= asked && outs(a) == "b:model.long" && w.count("b cuda13 8192 true [] | quality question") == 0
 		}},
+		{"the thoughts of the winner are too long for Full: they are stopped, and it is said", func(w *world) {
+			w.need.Need = "reason"
+			w.offer = w.offer[:1]
+			w.offer[0].Thinking = "switchable"
+			w.bench.Profiles["a"] = demo.Profile{Read: 1000, Write: 20, Right: 0.9, Thinks: 6000}
+		}, func(w *world, a api.Answer) bool {
+			return !a.Winner.Think && notes(a) == "think.long" && w.count("true [] | quality question") == 4 && w.count("false [] | quality question") >= asked-10
+		}},
 		{"most answers are wrong", func(w *world) {
 			w.bench.Profiles["b"] = demo.Profile{Read: 1000, Write: 40, Right: 0.1}
 		}, func(w *world, a api.Answer) bool {

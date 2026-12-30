@@ -27,6 +27,7 @@ type Plan struct {
 	Remove    []string // files and folders of the program inside Data; a folder goes only with its owner file
 	Shortcuts []string // the shortcuts the program wrote, as returned by CreateShortcut
 	Models    []Owned  // the file table
+	Unlisted  bool     // the file table cannot be read: the models stay, and their folder is named
 	Parts     []string // the unfinished downloads: useless to anyone, they always go
 	// Close releases what holds files of Data open (the store). Apply calls it once, before it removes anything:
 	// Windows cannot delete an open database. Nil: nothing to close.
@@ -68,6 +69,11 @@ func (p Plan) Apply(models string) Result {
 	} else {
 		for _, o := range p.Models {
 			r.Kept = append(r.Kept, o.Path)
+		}
+	}
+	if p.Unlisted {
+		if in, err := os.ReadDir(p.Folder); err == nil && len(in) > 0 {
+			r.Kept = append(r.Kept, p.Folder)
 		}
 	}
 	for _, path := range p.Parts {

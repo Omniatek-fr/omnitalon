@@ -134,6 +134,7 @@ func (a *App) prove(ctx context.Context, variant string) error {
 
 // download gives the files of a model. A file that was there before the program came is never replaced nor counted as ours.
 func (a *App) download(ctx context.Context, o models.Offer, p trial.Progress) (paths []string, ours bool, err error) {
+	a.forgetGone()
 	files, err := a.files(a.changes())
 	if err != nil {
 		return nil, false, err
@@ -149,21 +150,17 @@ func (a *App) download(ctx context.Context, o models.Offer, p trial.Progress) (p
 	if _, err := a.store.Setting(keyDownloads, &begun); err != nil {
 		return nil, false, err
 	}
-	before := map[string]bool{} // whole files whose origin the table does not tell: used, never counted as ours
-	list := slices.Clone(begun)
 	for _, f := range o.Files {
 		dest := models.Dest(folder, o, f)
-		if info, err := os.Lstat(dest); err == nil && !a.mine([]string{dest}) {
-			if !slices.Contains(begun, dest) || info.Size() != f.Size {
-				return nil, false, fault.New("model.download", errors.New("another file has its name"), "reason", "exists", "file", f.Path)
-			}
-			before[dest] = true
+		// A file of another size is refused before anything is fetched. One of the right size is used when its digest is right.
+		if info, err := os.Stat(dest); err == nil && info.Size() != f.Size && !a.mine([]string{dest}) {
+			return nil, false, fault.New("model.download", errors.New("another file has its name"), "reason", "exists", "file", f.Path)
 		}
-		if !slices.Contains(list, dest) {
-			list = append(list, dest)
+		if !slices.Contains(begun, dest) {
+			begun = append(begun, dest)
 		}
 	}
-	if err := a.store.SetSetting(keyDownloads, list); err != nil {
+	if err := a.store.SetSetting(keyDownloads, begun); err != nil {
 		return nil, false, err
 	}
 	speed := int64(0)
@@ -172,36 +169,37 @@ func (a *App) download(ctx context.Context, o models.Offer, p trial.Progress) (p
 			speed = bytesPerSec
 		}
 		p(done, total, bytesPerSec)
+	}, models.Guard{
+		Ours: func(path string) bool { return a.mine([]string{path}) },
+		// Each file goes to the table as soon as it is there, even when the others do not follow: the program may delete it later.
+		Placed: func(path string, f models.File) error {
+			return a.store.AddFile(storeFile{Path: path, ModelID: o.ID, SHA256: f.SHA256, Size: f.Size})
+		},
 	})
 	if speed > 0 {
 		a.heard(speed, false)
 	}
-	// Each whole file goes to the table, even when the others did not follow: the program may delete it later.
-	for _, f := range o.Files {
-		dest := models.Dest(folder, o, f)
-		if info, e := os.Lstat(dest); e != nil || before[dest] || info.Size() != f.Size {
-			continue
-		}
-		if e := a.store.AddFile(storeFile{Path: dest, ModelID: o.ID, SHA256: f.SHA256, Size: f.Size}); e != nil {
-			return nil, false, errors.Join(err, e)
-		}
-	}
 	if err != nil {
 		return nil, false, err
 	}
-	// The list holds only downloads that did not end: from now on, another program may put its own file there.
-	list = slices.DeleteFunc(list, func(p string) bool { return slices.Contains(paths, p) })
-	return paths, len(before) == 0, a.store.SetSetting(keyDownloads, list)
+	begun = slices.DeleteFunc(begun, func(p string) bool { return slices.Contains(paths, p) }) // it holds only downloads that did not end
+	return paths, a.mine(paths), a.store.SetSetting(keyDownloads, begun)
 }
 
-// mine tells whether the program downloaded all these files.
+// mine tells whether the program downloaded all these files, and nothing changed their size since.
 func (a *App) mine(paths []string) bool {
 	files, err := a.store.Files()
 	if err != nil {
 		return false
 	}
 	for _, p := range paths {
-		if !slices.ContainsFunc(files, func(f store.File) bool { return filepath.Clean(f.Path) == filepath.Clean(p) }) {
+		info, err := os.Lstat(p)
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		if !slices.ContainsFunc(files, func(f store.File) bool {
+			return filepath.Clean(f.Path) == filepath.Clean(p) && f.Size == info.Size()
+		}) {
 			return false
 		}
 	}

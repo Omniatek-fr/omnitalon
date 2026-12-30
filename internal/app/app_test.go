@@ -4,9 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -167,6 +171,120 @@ func TestFilesOfOthersAreLeftAlone(t *testing.T) {
 	}
 }
 
+// hub serves the files of a model of one or two files. on is called at each request, with the name of the file.
+func hub(t *testing.T, on func(string), bodies ...string) (*App, models.Offer, []string) {
+	a, o := bare(t)
+	o.Files = nil
+	served, dests := map[string]string{}, []string{}
+	for i, body := range bodies {
+		sum, name := sha256.Sum256([]byte(body)), strconv.Itoa(i)+".gguf"
+		served[name] = body
+		o.Files = append(o.Files, models.File{Path: name, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:]), Role: "weights"})
+		dests = append(dests, models.Dest(a.settings().Folder, o, o.Files[i]))
+		if err := os.MkdirAll(filepath.Dir(dests[i]), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.offers = []models.Offer{o}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := path.Base(r.URL.Path)
+		if on != nil {
+			on(name)
+		}
+		http.ServeContent(w, r, name, time.Time{}, strings.NewReader(served[name]))
+	}))
+	old := models.HubURL
+	models.HubURL = server.URL
+	t.Cleanup(func() { models.HubURL = old; server.Close() })
+	return a, o, dests
+}
+
+func TestDownloadsKnowTheirOwner(t *testing.T) {
+	quiet := func(int64, int64, int64) {}
+	one, two := strings.Repeat("1", 5000), strings.Repeat("2", 4000)
+	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
+	reason := func(err error) any {
+		if err == nil {
+			return nil
+		}
+		return fault.Of(err).Params["reason"]
+	}
+	var a *App
+	var o models.Offer
+	var d []string
+	clean := func() {
+		t.Helper()
+		if _, err := (launch.Cleaner{Table: table{a.store}, Folder: a.settings().Folder}).Delete([]string{o.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Another program ends the same file during the download.
+	a, o, d = hub(t, func(string) { os.WriteFile(d[0], []byte(one), 0o644) }, one)
+	if _, _, err := a.download(t.Context(), o, quiet); reason(err) != "exists" || a.mine(d) {
+		t.Errorf("a file that came: %v, ours %v", err, a.mine(d))
+	}
+	if clean(); read(d[0]) != one {
+		t.Error("the clean-up deleted the file of another program")
+	}
+
+	// It brings the second file while the first one is fetched: used, not ours.
+	a, o, d = hub(t, func(name string) {
+		if name == "0.gguf" {
+			os.WriteFile(d[1], []byte(two), 0o644)
+		}
+	}, one, two)
+	if _, ours, err := a.download(t.Context(), o, quiet); err != nil || ours || !a.mine(d[:1]) || a.mine(d[1:]) {
+		t.Errorf("one file of each: ours %v, %v", ours, err)
+	}
+	if clean(); read(d[0]) != "" || read(d[1]) != two {
+		t.Error("the clean-up must delete our file only")
+	}
+
+	// A file of the right size and of other content, where a download had begun.
+	a, o, d = hub(t, nil, one)
+	other := strings.Repeat("u", len(one))
+	a.store.SetSetting(keyDownloads, d)
+	os.WriteFile(d[0], []byte(other), 0o644)
+	if _, _, err := a.download(t.Context(), o, quiet); reason(err) != "exists" || read(d[0]) != other {
+		t.Errorf("another content: %v, replaced %v", err, read(d[0]) != other)
+	}
+
+	// The program is killed during the second file: the first one is already in the table.
+	a, o, d = hub(t, func(name string) {
+		if name == "1.gguf" && !a.mine(d[:1]) {
+			t.Error("the first file is not in the table while the second one is fetched")
+		}
+	}, one, two)
+	if _, ours, err := a.download(t.Context(), o, quiet); err != nil || !ours {
+		t.Errorf("both files: ours %v, %v", ours, err)
+	}
+
+	// Our file is damaged, then deleted by hand and brought back by another program.
+	a, o, d = hub(t, nil, one)
+	if _, _, err := a.download(t.Context(), o, quiet); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(d[0]+".part", []byte("of another program"), 0o644)
+	os.Remove(d[0])
+	a.forgetGone()
+	os.WriteFile(d[0], []byte(one), 0o644)
+	if _, ours, err := a.download(t.Context(), o, quiet); err != nil || ours {
+		t.Errorf("brought back: ours %v, %v", ours, err)
+	}
+	if clean(); read(d[0]) != one || read(d[0]+".part") != "of another program" {
+		t.Error("the clean-up deleted the files of another program")
+	}
+
+	// A new revision of the list takes the place of our old file, of another size.
+	a, o, d = hub(t, nil, one)
+	os.WriteFile(d[0], []byte("old"), 0o644)
+	a.store.AddFile(store.File{Path: d[0], ModelID: o.ID, SHA256: "old", Size: 3})
+	if _, ours, err := a.download(t.Context(), o, quiet); err != nil || !ours || read(d[0]) != one {
+		t.Errorf("a new revision: ours %v, %v", ours, err)
+	}
+}
+
 func TestUninstallRemovesOnlyWhatIsOurs(t *testing.T) {
 	dir := t.TempDir()
 	s, err := store.Open(DatabasePath(dir))
@@ -184,7 +302,7 @@ func TestUninstallRemovesOnlyWhatIsOurs(t *testing.T) {
 		return p
 	}
 	ours, begun, user := write("models/r/a.gguf", "1234"), filepath.Join(dir, "models/r/b.gguf"), write("models/r/mine.gguf", "mine")
-	write("models/r/b.gguf.part", "12")
+	write("models/r/b.gguf"+models.PartSuffix, "12")
 	s.AddFile(store.File{Path: ours, ModelID: "a", Size: 4})
 	other := write("models/r/c.gguf", "of another program") // where a download of ours had begun
 	s.SetSetting(keyDownloads, []string{begun, other})
@@ -195,24 +313,49 @@ func TestUninstallRemovesOnlyWhatIsOurs(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := plan.Apply(launch.DeleteModels)
-	for path, there := range map[string]bool{ours: false, begun + ".part": false, user: true, other: true, DatabasePath(dir): false, filepath.Join(dir, "engine.log"): false} {
+	for path, there := range map[string]bool{ours: false, begun + models.PartSuffix: false, user: true, other: true, DatabasePath(dir): false, filepath.Join(dir, "engine.log"): false} {
 		if _, err := os.Stat(path); (err == nil) != there {
 			t.Errorf("%s: %v (%+v)", path, err, r)
 		}
 	}
 }
 
-// A database that cannot be read does not keep the rest of the program on the PC.
+// A database that cannot be read does not keep the rest of the program on the PC, and the folder of the models is named.
 func TestUninstallWithADamagedDatabase(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(DatabasePath(dir), []byte(strings.Repeat("not a database ", 100)), 0o644)
-	plan, err := UninstallPlan(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan.Apply(launch.DeleteModels)
-	if _, err := os.Stat(dir); err == nil {
-		t.Error("the folder is still there")
+	for _, damage := range []string{"text", "pages", "newer"} {
+		dir := t.TempDir()
+		s, err := store.Open(DatabasePath(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		model := filepath.Join(dir, "models", "r", "a.gguf")
+		os.MkdirAll(filepath.Dir(model), 0o755)
+		os.WriteFile(model, []byte("1234"), 0o644)
+		s.AddFile(store.File{Path: model, ModelID: "a", Size: 4})
+		s.Close()
+		b, _ := os.ReadFile(DatabasePath(dir))
+		switch damage {
+		case "text":
+			b = []byte(strings.Repeat("not a database ", 100))
+		case "pages":
+			for i := 4096; i < len(b); i++ {
+				b[i] = 'x'
+			}
+		case "newer":
+			b[63] = 99 // user_version
+		}
+		os.WriteFile(DatabasePath(dir), b, 0o644)
+		plan, err := UninstallPlan(dir)
+		if err != nil {
+			t.Fatalf("%s: %v", damage, err)
+		}
+		r := plan.Apply(launch.DeleteModels)
+		if _, err := os.Stat(DatabasePath(dir)); err == nil {
+			t.Errorf("%s: the database is still there", damage)
+		}
+		if _, err := os.Stat(model); err != nil || !slices.Contains(r.Kept, filepath.Join(dir, "models")) {
+			t.Errorf("%s: the model %v, kept %v", damage, err, r.Kept)
+		}
 	}
 }
 

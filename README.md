@@ -14,13 +14,13 @@ You need no knowledge of engines, quantization or command lines. Every figure an
 
 ## State of the beta
 
-What has been verified on real PCs with the versions up to 0.1.0-beta.3, and what has not:
+What has been tried for real with the versions up to 0.1.0-beta.3, and what has not:
 
 | | State |
 |---|---|
-| Windows 11 26H2, without a graphics card | **Verified**: installer, interface in Edge, a trial killed in the middle and resumed, an Express trial to its answer, launch of the model and its chat page |
-| Linux with an NVIDIA RTX 2070 SUPER | **Verified**: a whole Full trial of three models on the card, with CUDA |
-| Linux, without a graphics card | **Verified**: download, trial killed in the middle and resumed, answer, launch, chat, stop, uninstall; interface in Chromium |
+| Windows 11 26H2, without a graphics card (virtual machine) | **Verified**: installer, interface in Edge, a trial killed in the middle and resumed, an Express trial to its answer, launch of the model and its chat page |
+| Linux with an NVIDIA RTX 2070 SUPER (PC, in a container) | **Verified**: two whole Full trials of three models each, chat and code, with CUDA, on the card and spilling into system memory |
+| Linux, without a graphics card (container) | **Verified**: download, trial killed in the middle and resumed, answer, launch, chat, stop, uninstall; interface in Chromium |
 | Windows with a graphics card | **Not verified** |
 | AMD and Intel cards, integrated graphics | **Not verified**: the reading of their memory comes from the documentation of the systems |
 | Windows 10 | **Not verified** |
@@ -54,7 +54,7 @@ These times are estimates. The plan computes them again for your PC, and the tri
 Downloads are on the [releases page](https://github.com/Omniatek-fr/omnitalon/releases), with their checksums.
 
 - **Windows 11 (x64).** Run the installer. It needs no administrator rights. The program is not signed: Windows shows a warning. Compare the checksum of the file with `SHA256SUMS`, then choose *More info*, *Run anyway*. The zip archive needs no installation: open `omnitalonw.exe`.
-  - **If Smart App Control is on** (Windows Security, App & browser control), Windows blocks unsigned programs without a way around it. On our test PC it blocked the installer and `omnitalonw.exe`, and let `omnitalon.exe` from the zip archive run. Try that one; if it is blocked too, this beta cannot run on that PC. Do not turn the protection off for Omnitalon: some versions of Windows cannot turn it on again.
+  - **If Smart App Control is on** (Windows Security, App & browser control), Windows blocks unsigned programs without a way around it. On our test machine it blocked the installer and `omnitalonw.exe`, and let `omnitalon.exe` from the zip archive run. Try that one. Its first start may be refused while Windows checks the file online: wait a minute and open it again. If it stays blocked, this beta cannot run on that PC. Do not turn the protection off for Omnitalon: some versions of Windows cannot turn it on again.
 - **Linux (x64, glibc 2.34 or later).** Unpack the archive and run `./install.sh`, as your own user.
 
 To look around without downloading any model: `omnitalon --demo`.
@@ -84,7 +84,7 @@ Code written by the models under test runs in WebAssembly, in a separate process
 
 ## Give feedback
 
-*Share my results* and *Report a problem* show you a text, without your name, the name of your PC or your folders. You can edit it. It leaves your PC only if you copy it or send the GitHub form yourself. `omnitalon diag` prints what the program reads of your cards: it helps when a card is not recognized.
+*Share my results* and *Report a problem* show you a text, without your name, the name of your PC or your folders. You can edit it. It leaves your PC only if you copy it or open the GitHub form, which receives it already filled in; it becomes public when you submit the form. `omnitalon diag` prints what the program reads of your cards: it helps when a card is not recognized.
 
 ## Build from source
 
@@ -105,4 +105,4 @@ CGO_ENABLED=0 go build ./cmd/omnitalon
 - [wazero](https://github.com/tetratelabs/wazero), [CPython](https://www.python.org/), [SQLite](https://sqlite.org/) with [go-sqlite3](https://github.com/ncruces/go-sqlite3), [React](https://react.dev/), [Apache ECharts](https://echarts.apache.org/) and [Archivo](https://github.com/Omnibus-Type/Archivo).
 - The people who publish open models.
 
-All components and their licenses: [THIRD_PARTY.md](THIRD_PARTY.md). Omnitalon is under the [MIT license](LICENSE); each model has its own, shown in the plan.
+All components and their licenses: [THIRD_PARTY.md](THIRD_PARTY.md). Omnitalon is under the [MIT license](LICENSE); each model has its own, which the plan shows when it has conditions.

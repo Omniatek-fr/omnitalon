@@ -28,8 +28,8 @@ import (
 type Progress func(done, total, bytesPerSec int64)
 
 var (
-	baseURL = "https://huggingface.co"
-	client  = &http.Client{Transport: &http.Transport{
+	HubURL = "https://huggingface.co"
+	client = &http.Client{Transport: &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
 		DialContext:           (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   15 * time.Second,
@@ -61,7 +61,10 @@ const bufSize = 256 << 10
 // Faults: disk.room (not enough room, with need_mib and free_mib, before any byte), disk.full (the disk filled up:
 // the part stays for the resume), net.offline, model.download (the server refused, or the digest is wrong).
 // Cancelling ctx stops within a moment, even while a digest is computed, and returns ctx.Err().
-func Download(ctx context.Context, dir string, o Offer, p Progress) ([]string, error) {
+//
+// A file that another program wrote is never replaced: when it is the right one it is used, else the fault is model.download
+// with the reason exists.
+func Download(ctx context.Context, dir string, o Offer, p Progress, g Guard) ([]string, error) {
 	if !reRepo.MatchString(o.Repo) || !reRevision.MatchString(o.Revision) || len(o.Files) == 0 {
 		return nil, fault.New("model.download", errors.New("offer has no repository or revision"), "reason", "offer")
 	}
@@ -83,13 +86,28 @@ func Download(ctx context.Context, dir string, o Offer, p Progress) ([]string, e
 	m := &meter{total: total, p: p}
 	m.report(true)
 	for i, f := range o.Files {
-		u := baseURL + "/" + o.Repo + "/resolve/" + o.Revision + "/" + escapePath(f.Path)
-		if err := fetchFile(ctx, u, paths[i], f, m); err != nil {
+		u := HubURL + "/" + o.Repo + "/resolve/" + o.Revision + "/" + escapePath(f.Path)
+		if err := fetchFile(ctx, u, paths[i], f, m, g); err != nil {
 			return nil, err
 		}
 	}
 	m.report(true)
 	return paths, nil
+}
+
+// PartSuffix ends the name of a file being fetched. It belongs to this program: others write ".part" files too.
+const PartSuffix = ".omnitalon-part"
+
+// Guard says what belongs to the program.
+type Guard struct {
+	Ours   func(path string) bool          // whether the program wrote the file that is there; nil: never
+	Placed func(path string, f File) error // called as soon as a file is in place, before the next one; nil: nothing
+}
+
+func (g Guard) ours(path string) bool { return g.Ours != nil && g.Ours(path) }
+
+func exists(f File) error {
+	return fault.New("model.download", errors.New("another file has its name"), "reason", "exists", "file", f.Path)
 }
 
 // Missing is what Download would fetch: the files and the parts already under dir are left out.
@@ -115,7 +133,7 @@ func Probe(ctx context.Context, o Offer) (bytesPerSec int64, err error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", baseURL+"/"+o.Repo+"/resolve/"+o.Revision+"/"+escapePath(o.Files[0].Path), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", HubURL+"/"+o.Repo+"/resolve/"+o.Revision+"/"+escapePath(o.Files[0].Path), nil)
 	if err != nil {
 		return 0, err
 	}
@@ -163,7 +181,7 @@ func present(dest string, size int64) int64 {
 	if fi, err := os.Stat(dest); err == nil && fi.Mode().IsRegular() && fi.Size() == size {
 		return size
 	}
-	if fi, err := os.Stat(dest + ".part"); err == nil && fi.Mode().IsRegular() && fi.Size() <= size {
+	if fi, err := os.Stat(dest + PartSuffix); err == nil && fi.Mode().IsRegular() && fi.Size() <= size {
 		return fi.Size()
 	}
 	return 0
@@ -278,7 +296,7 @@ func diskFull(err error) bool {
 	return en == syscall.ENOSPC
 }
 
-func fetchFile(ctx context.Context, url, dest string, f File, m *meter) error {
+func fetchFile(ctx context.Context, url, dest string, f File, m *meter, g Guard) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return writeFault(dest, err)
 	}
@@ -288,14 +306,22 @@ func fetchFile(ctx context.Context, url, dest string, f File, m *meter) error {
 			return failure(ctx, err)
 		}
 		if whole.sum() == f.SHA256 {
+			os.Remove(dest + PartSuffix) // useless now
 			return nil
 		}
-		whole.reset(m) // damaged: fetched again
+		whole.reset(m)
+		if !g.ours(dest) {
+			return exists(f)
+		}
+		// Ours, damaged: fetched again.
 		if err := os.Remove(dest); err != nil {
 			return writeFault(dest, err)
 		}
 	}
-	part := &partial{path: dest + ".part"}
+	if _, err := os.Lstat(dest); err == nil && !g.ours(dest) {
+		return exists(f)
+	}
+	part := &partial{path: dest + PartSuffix}
 	fails := 0 // attempts in a row that brought no byte
 	var lastErr error
 	for {
@@ -312,7 +338,7 @@ func fetchFile(ctx context.Context, url, dest string, f File, m *meter) error {
 		got, err := attempt(ctx, url, part, f, m)
 		switch {
 		case err == nil:
-			return finish(part, dest, f, m)
+			return finish(part, dest, f, m, g)
 		case ctx.Err() != nil:
 			return ctx.Err()
 		case got > 0:
@@ -331,17 +357,21 @@ func fetchFile(ctx context.Context, url, dest string, f File, m *meter) error {
 }
 
 // finish checks the digest computed while the file was written, then puts the file in place.
-func finish(part *partial, dest string, f File, m *meter) error {
+func finish(part *partial, dest string, f File, m *meter, g Guard) error {
 	if part.sum() != f.SHA256 {
 		part.reset(m)
 		os.Remove(part.path)
 		return fault.New("model.download", nil, "reason", "digest", "file", f.Path)
 	}
-	if _, err := os.Lstat(dest); err == nil { // it came during the download: not ours to replace
-		return fault.New("model.download", errors.New("another file has its name"), "reason", "exists", "file", f.Path)
+	if _, err := os.Lstat(dest); err == nil && !g.ours(dest) { // it came during the download
+		os.Remove(part.path)
+		return exists(f)
 	}
 	if err := os.Rename(part.path, dest); err != nil {
 		return writeFault(dest, err)
+	}
+	if g.Placed != nil {
+		return g.Placed(dest, f)
 	}
 	return nil
 }

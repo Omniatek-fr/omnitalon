@@ -167,7 +167,7 @@ func TestPaired(t *testing.T) {
 	}
 }
 
-// OMNITALON_REF is the folder of the private reference set, with its scores.
+// OMNITALON_REF is the folder of a reference set that is not provided, with its scores.
 func TestSameAsReference(t *testing.T) {
 	dir := os.Getenv("OMNITALON_REF")
 	if dir == "" {

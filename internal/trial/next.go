@@ -2,7 +2,7 @@
 package trial
 
 import (
-	"math"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -505,7 +505,8 @@ func (s *study) scoreOf(row *store.Config, passes int) score {
 	}
 	if out.asked = len(questions); out.asked > 0 {
 		out.value = 0
-		for _, q := range questions {
+		for _, id := range slices.Sorted(maps.Keys(questions)) { // the last digit of a sum depends on its order
+			q := questions[id]
 			out.value += float64(q.right) / float64(q.asked)
 		}
 		out.value /= float64(out.asked)
@@ -544,23 +545,46 @@ func (m *model) works(stage string, steps []measure.Step) (out []work) {
 func (m *model) slow() bool { return m.speed.done && m.speed.write < choice.MinTPS }
 
 // long tells whether the questions of a model would take more than the whole time of the Full formula: a model that spills out
-// of a small card, or that thinks at length. The questions of the triage tell, from the fourth one. seconds: one question.
-func (s *study) long(m *model) (seconds float64, yes bool) {
-	if s.express() || s.night() || m.row == nil {
+// of a small card, or that thinks at length. minutes: the least they would take. The model that began the questions of the
+// quality is a finalist, and stays one.
+func (s *study) long(m *model) (minutes int, yes bool) {
+	if m.row == nil || slices.ContainsFunc(m.row.Steps, func(st store.Step) bool { return st.Kind == measure.Question && st.Stage != measure.Triage }) {
+		return 0, false
+	}
+	return s.outlasts(m.row)
+}
+
+// outlasts estimates the first pass of all the questions from the first ones asked, 4 to 12: the mean of each family, times its
+// questions. A family that was not asked yet counts for nothing, so the real time is longer. An answer over twice the median
+// counts for twice: one that never ended says nothing of the others.
+func (s *study) outlasts(row *store.Config) (minutes int, yes bool) {
+	if s.express() || s.night() || row == nil || missing(row, s.Bank.All, 1) == 0 {
 		return 0, false
 	}
 	var walls []float64
-	for _, st := range m.row.Steps {
-		if st.Kind == measure.Question && st.Pass == 1 && slices.Contains(s.Bank.Triage, st.Item) {
+	byFamily := map[string][]float64{}
+	for _, st := range row.Steps {
+		if st.Kind == measure.Question && st.Pass == 1 && len(walls) < 12 {
 			walls = append(walls, st.Reading.WallS)
+			byFamily[s.Bank.Families[st.Item]] = append(byFamily[s.Bank.Families[st.Item]], st.Reading.WallS)
 		}
 	}
 	if len(walls) < 4 {
 		return 0, false
 	}
 	slices.Sort(walls)
-	seconds = walls[len(walls)/2]
-	return seconds, seconds*float64(len(s.Bank.All)) > float64(s.BudgetS)
+	most := 2 * walls[(len(walls)-1)/2]
+	total := 0.0
+	for _, id := range s.Bank.All {
+		if sample := byFamily[s.Bank.Families[id]]; len(sample) > 0 {
+			sum := 0.0
+			for _, v := range sample {
+				sum += min(v, most)
+			}
+			total += sum / float64(len(sample))
+		}
+	}
+	return int(total / 60), total > float64(s.BudgetS)
 }
 
 // wrong tells whether a model failed the triage, once it is over for it.
@@ -667,8 +691,8 @@ func (s *study) dropLong() {
 		best = choice.Finalists(s.priority(), s.triaged(), 1)[0]
 	}
 	for _, m := range longs {
-		if seconds, _ := s.long(m); id(m.row) != best {
-			m.out = fault.New("model.long", nil, "seconds", math.Round(seconds))
+		if minutes, _ := s.long(m); id(m.row) != best {
+			m.out = fault.New("model.long", nil, "minutes", minutes)
 		}
 	}
 }
@@ -906,6 +930,10 @@ func (s *study) think() (Task, bool) {
 	before := s.total // of the quality without thoughts
 	if row != nil && row.Fault != nil {
 		s.note("think.off", "model", w.cand.Offer.Name) // the engine died: the thoughts were never compared
+		return Task{}, false
+	}
+	if minutes, yes := s.outlasts(row); yes {
+		s.note("think.long", "model", w.cand.Offer.Name, "minutes", minutes)
 		return Task{}, false
 	}
 	var list []work
