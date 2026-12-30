@@ -1,0 +1,6 @@
+/dist/
+/internal/sandbox/assets/
+/ref/
+/internal/server/dist/*
+!/internal/server/dist/placeholder.html
+__pycache__/

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Omnitalon: a rule with a measuring notch</title>
+  <rect x="0" y="0" width="256" height="256" rx="52" fill="#2456c9"/>
+  <rect x="40" y="150" width="176" height="18" fill="#ffffff"/>
+  <rect x="40" y="86" width="12" height="64" fill="#ffffff"/>
+  <rect x="81" y="112" width="12" height="38" fill="#ffffff"/>
+  <rect x="122" y="60" width="12" height="90" fill="#eb6834"/>
+  <rect x="163" y="112" width="12" height="38" fill="#ffffff"/>
+  <rect x="204" y="86" width="12" height="64" fill="#ffffff"/>
+  <polygon points="128,178 106,214 150,214" fill="#ffffff"/>
+</svg>

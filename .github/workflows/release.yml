@@ -1,0 +1,169 @@
+name: release
+
+# A tag v1.2.3 builds everything, and leaves a draft release for a person to read and publish.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: false
+
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Assets
+        run: go run ./tools/assets
+
+      - name: Web, programs, archives
+        run: tools/build.sh "$VERSION"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Tests
+        run: go vet ./... && go test ./... && npm --prefix web test
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: files
+          path: dist/omnitalon*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Tests that need a real Windows
+        run: go test -c -o windows-tests/ ./internal/instance ./internal/hardware
+        env:
+          GOOS: windows
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-tests
+          path: windows-tests
+          if-no-files-found: error
+          retention-days: 1
+
+  installer:
+    needs: build
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      # The version, its digest and its publisher are pinned: the compiler writes what the users run.
+      INNO_VERSION: "7.1.1"
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+      INNO_PUBLISHER: Pyrsys B.V.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-tests
+          path: windows-tests
+
+      # The lock between two programs, the reading of the PC.
+      - name: Windows tests
+        shell: pwsh
+        run: |
+          foreach ($package in 'instance', 'hardware') {
+            Push-Location "internal/$package"
+            & "../../windows-tests/$package.test.exe" '-test.v'
+            if ($LASTEXITCODE -ne 0) { throw "$package : exit code $LASTEXITCODE" }
+            Pop-Location
+          }
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: files
+          path: files
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          $tag = 'is-' + $env:INNO_VERSION.Replace('.', '_')
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION-x64.exe" -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw 'Inno Setup: another file than the pinned one' }
+          $sign = Get-AuthenticodeSignature $setup
+          $name = if ($sign.SignerCertificate) { $sign.SignerCertificate.GetNameInfo('SimpleName', $false) }
+          if ($sign.Status -ne 'Valid' -or $name -ne $env:INNO_PUBLISHER) { throw "Inno Setup: signature $($sign.Status), publisher '$name'" }
+          $dir = Join-Path $env:RUNNER_TEMP 'inno'
+          $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup: exit code $($p.ExitCode)" }
+
+      - name: Installer, from the files of the archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive "files/omnitalon-$env:VERSION-windows-amd64.zip" stage
+          $source = (Resolve-Path "stage/omnitalon-$env:VERSION").Path
+          & (Join-Path $env:RUNNER_TEMP 'inno/ISCC.exe') "/DVersion=$env:VERSION" "/DSourceDir=$source" installer\omnitalon.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC: exit code $LASTEXITCODE" }
+
+      - name: Install, run, uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'omnitalon'
+          $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          $p = Start-Process "dist/omnitalon-$env:VERSION-setup.exe" "$quiet /DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup: exit code $($p.ExitCode)" }
+          $said = & "$dir/omnitalon.exe" version
+          if ($said -ne "omnitalon $env:VERSION") { throw "installed program: '$said'" }
+          if (-not (Test-Path "$dir/LICENSE")) { throw 'the license is not installed' }
+          Start-Process "$dir/unins000.exe" $quiet -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path "$dir/omnitalon.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir/omnitalon.exe") { throw 'the program is still there after the uninstaller' }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer
+          path: dist/omnitalon-*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    needs: [build, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: files
+          pattern: "{files,installer}"
+          merge-multiple: true
+
+      - name: Draft release
+        working-directory: files
+        run: |
+          sha256sum omnitalon* > SHA256SUMS
+          cat SHA256SUMS
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft $pre \
+            --title "Omnitalon ${GITHUB_REF_NAME#v}" --generate-notes omnitalon* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

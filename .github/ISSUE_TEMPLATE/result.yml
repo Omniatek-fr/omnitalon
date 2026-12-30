@@ -1,0 +1,21 @@
+name: Result
+description: Share the answer Omnitalon found on your PC
+title: "[Result] "
+labels: ["result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The text below was written by Omnitalon and shown to you before you sent it. It holds no user name, PC name, folder or serial number.
+  - type: textarea
+    id: card
+    attributes:
+      label: Card
+      description: The text of the card, as Omnitalon showed it.
+    validations:
+      required: true
+  - type: textarea
+    id: comment
+    attributes:
+      label: Comment
+      description: Anything you want to add (optional).

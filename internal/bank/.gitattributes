@@ -1,0 +1,3 @@
+# The fingerprint of the bank must not depend on where the program was built.
+data/** text eol=lf
+testdata/** text eol=lf

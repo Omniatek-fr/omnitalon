@@ -1,0 +1,21 @@
+name: Problem
+description: Report a failure of Omnitalon on your PC
+title: "[Problem] "
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The text below was written by Omnitalon and shown to you before you sent it. It holds no user name, PC name, folder or serial number.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: The text of the report, as Omnitalon showed it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you were doing
+      description: The steps before the failure (optional).

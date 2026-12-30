@@ -1,0 +1,54 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      # The interface is built first: its build embeds the files that the Go packages carry.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: hashFiles('web/package.json') != ''
+        with:
+          node-version: "22"
+
+      - name: Web build and tests
+        if: hashFiles('web/package.json') != ''
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      # It runs the script that compiles a part of the Python library.
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: false
+
+      - name: Assets
+        run: go run ./tools/assets
+
+      - name: Vet (Linux)
+        run: go vet ./...
+
+      - name: Vet (Windows)
+        run: go vet ./...
+        env:
+          GOOS: windows
+
+      - name: Tests
+        run: go test ./...
