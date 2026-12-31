@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/Omniatek-fr/omnitalon/internal/instance"
 )
 
 // Every name here is invented.
@@ -21,7 +23,11 @@ func TestDiagIsMasked(t *testing.T) {
 	t.Setenv("USER", "lormont")
 	t.Setenv("HF_TOKEN", "invented-token")
 	t.Setenv("INVENTED_API_KEY", "invented-key")
-	bin := filepath.Join(home, ".local", "share", "omnitalon", "omnitalon-engine", "vulkan", "llama-server")
+	dir, err := instance.DataDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "omnitalon-engine", "vulkan", "llama-server")
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
 	}

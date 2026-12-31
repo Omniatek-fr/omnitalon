@@ -68,7 +68,10 @@ func TestSkippedIsNotPassed(t *testing.T) {
 
 // Skipping the report file must not hide the files next to it.
 func TestSnapshotSkipsOnlyTheReport(t *testing.T) {
-	temp := t.TempDir()
+	temp, err := filepath.EvalSymlinks(t.TempDir()) // macOS gives /var, a link to /private/var
+	if err != nil {
+		t.Fatal(err)
+	}
 	home := t.TempDir()
 	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
 		t.Setenv(name, temp)

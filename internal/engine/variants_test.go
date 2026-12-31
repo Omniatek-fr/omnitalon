@@ -406,6 +406,9 @@ func TestGlibcIsCheckedBeforeAnyDownload(t *testing.T) {
 			t.Errorf("glibc %v for %s: %+v", c.have, c.v, f)
 		}
 	}
+	if _, err := Archives(CUDA12); err != nil {
+		t.Skip("no CUDA build for this system")
+	}
 	readGlibc = func() (int, int, bool) { return 2, 36, true }
 	_, err := InstallVariant(context.Background(), t.TempDir(), CUDA12, nil)
 	var f *fault.Fault
