@@ -30,6 +30,9 @@ func main() {
 	}
 	switch command {
 	case "", "launch":
+		if leaveFinder() {
+			return
+		}
 		args := os.Args[1:]
 		if command != "" {
 			args = args[1:]

@@ -1,5 +1,5 @@
 // Command icons turns the SVG of the program into the files each system wants, with no tool outside Go: a .ico that
-// holds PNG images of several sizes, and PNG files.
+// holds PNG images of several sizes, a .icns for macOS, and PNG files.
 //
 //	go run ./tools/icons installer/assets/omnitalon.svg installer/assets
 //
@@ -62,6 +62,17 @@ func run(svg, out string) error {
 	if err := os.WriteFile(filepath.Join(out, base+".ico"), buildICO(sizes, ico), 0o644); err != nil {
 		return err
 	}
+	images := map[int][]byte{}
+	for _, t := range icnsTypes {
+		if images[t.px] == nil {
+			if images[t.px], err = encode(render(shapes, size, t.px)); err != nil {
+				return err
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(out, base+".icns"), buildICNS(images), 0o644); err != nil {
+		return err
+	}
 	for _, s := range []int{256, 512} {
 		b, err := encode(render(shapes, size, s))
 		if err != nil {
@@ -100,6 +111,25 @@ func buildICO(sizes []int, images [][]byte) []byte {
 		b.Write(img)
 	}
 	return b.Bytes()
+}
+
+// icnsTypes are the entries of a .icns that hold a PNG, with their real width: ic11 is 16 points on a Retina screen, and
+// so on up to ic10, 512 points on one.
+var icnsTypes = []struct {
+	name string
+	px   int
+}{{"ic11", 32}, {"ic12", 64}, {"ic07", 128}, {"ic13", 256}, {"ic08", 256}, {"ic14", 512}, {"ic09", 512}, {"ic10", 1024}}
+
+// buildICNS writes "icns" and the total length, then each entry: its type, its length with these 8 bytes, its PNG.
+func buildICNS(images map[int][]byte) []byte {
+	var b bytes.Buffer
+	for _, t := range icnsTypes {
+		b.WriteString(t.name)
+		binary.Write(&b, binary.BigEndian, uint32(8+len(images[t.px])))
+		b.Write(images[t.px])
+	}
+	head := binary.BigEndian.AppendUint32([]byte("icns"), uint32(8+b.Len()))
+	return append(head, b.Bytes()...)
 }
 
 func parse(data []byte) (float64, []shape, error) {
