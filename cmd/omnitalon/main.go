@@ -53,6 +53,8 @@ func main() {
 		os.Exit(runProof(os.Args[2:]))
 	case "diag":
 		os.Exit(runDiag(os.Args[2:]))
+	case "report":
+		os.Exit(runReport(os.Args[2:]))
 	case "bank-check": // for the authors of questions
 		os.Exit(runBankCheck(os.Args[2:]))
 	case "hold-sandbox": // used by the Windows trial to check that the child dies with the program

@@ -302,7 +302,7 @@ func TestRoutes(t *testing.T) {
 		"GET pc", "POST pc/read", "GET need", "GET plan", "DELETE plan/models?id=qwen3.5-4b/q4_k_m", "POST plan/models/restore?id=qwen3.5-4b/q4_k_m",
 		"GET run", "POST run/start", "POST run/stop", "POST run/resume", "POST run/abandon", "GET answer", "GET answer?id=1", "GET details?id=1",
 		"GET trials", "POST launch?id=1", "GET launch", "POST launch/stop", "GET command?id=1&shell=cmd", "POST shortcut?id=1",
-		"GET export?id=1&to=ollama", "GET share?id=1&kind=card&lang=fr", "GET settings",
+		"GET export?id=1&to=ollama", "GET share?id=1&kind=card&lang=fr", "GET report", "POST report", "GET settings",
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		res := s.do(method, "/api/v1/"+path, "")

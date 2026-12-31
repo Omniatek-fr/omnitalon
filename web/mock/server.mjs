@@ -54,6 +54,8 @@ function live(st, tick) {
 
 const SHARE = "PC : Windows 11, RTX 3060 Ti (8 Go), 32 Go de mémoire vive\nBesoin : documents, équilibre\nRéponse : Qwen3.5 9B Q4_K_M, llama.cpp b13368\nVitesse : 46 jetons/s, une réponse en 16 s\nQualité : 88 % (80 à 96 %), 60 questions\nGain sur les réglages par défaut : 16 %\n";
 
+const REPORT = `OMNITALON - FICHIER DE DIAGNOSTIC / DIAGNOSTIC FILE\n\n######## PROGRAM\nomnitalon 0.1.0, windows/amd64, llama.cpp b13368\nfolder <data>\n\n######## LAST TRIALS\ntrial 8, 2027-01-12T21:14:00Z, failed\nfault engine.start variant=vulkan\n\n######## LOG OF THE PROGRAM\n${"2027/01/12 21:14:02 engine vulkan: refused after 3.1 s: engine.start variant=vulkan\n".repeat(40)}`;
+
 async function route(st, req, res, path, q, body) {
   const ok = (x) => { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(x ?? null)); };
   const fail = (status, code, params) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify({ code, params })); };
@@ -93,6 +95,8 @@ async function route(st, req, res, path, q, body) {
       : { text: "Context Length: 32768\nEvaluation Batch Size: 2048\nTemperature: 0.7", kept: ["ub/2048"], lost: ["spec/ngram"] });
     case "POST cleanup": { const xs = st.answer.losers.filter((l) => body.ids.includes(l.id)); if (body.confirm) st.answer.losers = st.answer.losers.filter((l) => !xs.includes(l)); return ok(xs); }
     case "GET share": return ok({ text: SHARE, url: `https://github.com/Omniatek-fr/omnitalon/issues/new?${new URLSearchParams({ template: `${q.get("kind")}.yml`, details: SHARE })}` });
+    case "GET report": await new Promise((r) => setTimeout(r, 600)); return ok({ text: REPORT });
+    case "POST report": return ok({ path: "C:\\Users\\moi\\Downloads\\omnitalon-report-2027-01-12-2114.txt" });
     case "GET settings": return ok(st.settings);
     case "PUT settings": st.settings = body; return ok(body);
     case "POST quit": res.writeHead(204); return res.end();

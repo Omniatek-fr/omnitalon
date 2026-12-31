@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, type Answer, type Launched, type Option, type Present, type Shell } from "../api.ts";
-import { ShareDialog } from "../components/Actions.tsx";
+import { api, type Answer, type Fault, type Launched, type Option, type Present, type Shell } from "../api.ts";
+import { ShareDialog, TrialFault } from "../components/Actions.tsx";
 import { Banner, CopyButton, FaultBanner, Page, Radios, Waiting } from "../components/Bits.tsx";
 import Dialog from "../components/Dialog.tsx";
 import Help from "../components/Help.tsx";
@@ -122,17 +122,18 @@ function Gain({ a }: { a: Answer }) {
 function Launch({ a, onCommand }: { a: Answer; onCommand: () => void }) {
   const { i18n: { t }, names } = useApp();
   const [on, setOn] = useState<Launched | null>(null);
+  const [died, setDied] = useState<Fault | null>(null); // the program says it once
   const [path, setPath] = useState("");
   const act = useAction();
   useEffect(() => {
     let alive = true;
-    const read = () => { if (!document.hidden) api.launched().then((l) => { if (alive) setOn(l); }, () => {}); };
+    const read = () => { if (!document.hidden) api.launched().then((l) => { if (alive) { setOn(l); if (l.fault || l.running) setDied(l.fault ?? null); } }, () => {}); };
     read();
     const timer = setInterval(read, 3000);
     return () => { alive = false; clearInterval(timer); };
   }, []);
   const here = on?.running && on.model === a.winner.model;
-  const fault = act.fault ?? on?.fault;
+  const fault = act.fault ?? died;
   return (
     <div className="launch">
       <div className="row">
@@ -149,7 +150,7 @@ function Launch({ a, onCommand }: { a: Answer; onCommand: () => void }) {
         {path && <p className="small ok-text"><Icon name="check" size={16} /> {t("answer.shortcut.done", { x: path })}</p>}
       </div>
       {here && on.api_url && <div className="api"><span className="small mute">{t("answer.api")} <Help id="api" /></span><code>{on.api_url}</code><CopyButton className="btn small-btn" text={on.api_url} /></div>}
-      {fault && <FaultBanner fault={fault} />}
+      {fault && <TrialFault fault={fault} id={a.trial_id} />}
     </div>
   );
 }

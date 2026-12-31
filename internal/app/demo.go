@@ -232,6 +232,21 @@ func (d *Demo) Launched(context.Context) (api.Launched, error) {
 	return d.on, nil
 }
 
+// Report describes the invented PC, with the real trials of the demo.
+func (d *Demo) Report(ctx context.Context) (string, error) {
+	s, m := d.source(), demo.Machine()
+	s.Invented, s.Testing = &m, d.testing()
+	l, _ := d.Launched(ctx)
+	s.Now = d.now(l)
+	return d.build(ctx, s)
+}
+
+// SaveReport writes nothing, as Shortcut.
+func (d *Demo) SaveReport(context.Context) (string, error) { return "(demo) omnitalon-report.txt", nil }
+
+// Dir is the temporary folder: its log goes there.
+func (d *Demo) Dir() string { return d.dir }
+
 // Shortcut writes nothing: the demo leaves no trace on the desktop.
 func (d *Demo) Shortcut(_ context.Context, id int64) (string, error) {
 	t, err := d.target(id)

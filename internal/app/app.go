@@ -3,6 +3,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -72,6 +73,9 @@ type App struct {
 	probed  time.Time // last look at the network
 	offline bool      // what it said
 	last    *fault.Fault
+	told    []string // what could not be read of the PC the last time, for the log
+
+	reported string // text of the last diagnostic file
 
 	starting atomic.Bool // a model is being launched
 }
@@ -197,10 +201,20 @@ func (a *App) machine(ctx context.Context, maxAge time.Duration) hardware.Machin
 		done := make(chan struct{})
 		a.reading = done
 		go func() {
-			m := hardware.Read(context.Background(), folder)
+			begin, unread := time.Now(), []string{}
+			m := hardware.Diagnose(context.Background(), folder, func(source, _ string, err error) {
+				if err != nil {
+					unread = append(unread, source+": "+err.Error())
+				}
+			})
+			log.Printf("PC read in %.1f s: %s", time.Since(begin).Seconds(), m.Line())
 			found := models.Scan([]string{folder})
 			a.mu.Lock()
 			defer a.mu.Unlock()
+			if !slices.Equal(unread, a.told) { // a PC without an NVIDIA card says it each time
+				a.told = unread
+				log.Printf("not read on this PC: %s", cmp.Or(strings.Join(unread, "; "), "nothing"))
+			}
 			a.pc, a.found, a.readAt, a.reading = m, found, time.Now(), nil
 			close(done)
 		}()

@@ -16,18 +16,21 @@ const LANGS = quick ? ["fr"] : ["fr", "en"], THEMES = quick ? ["light"] : ["ligh
 const click = (sel) => async (p) => { await p.locator(sel).first().click(); await p.waitForTimeout(350); };
 const open = (hash) => async (p) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.locator(".skeleton").first().waitFor({ state: "detached" }); await p.waitForTimeout(350); };
 const next = (n) => click(`.next > li:nth-child(${n}) button`);
+const report = (sel) => async (p) => { await click(sel)(p); await p.locator("dialog textarea").waitFor(); };
 /** Windows and folds that no address opens: [scenario, name, what to do]. */
 const MORE = [
   ["triage", "stop", click(".gobar .btn.danger")], ["triage", "help", click(".now .help")],
   ["triage", "help-closed", async (p) => { await click(".now .help")(p); await click("dialog header button")(p); await p.mouse.move(2, 300); await p.waitForTimeout(100); if (await p.locator(".bubble").count()) throw new Error("the bubble stays after its window is closed"); }],
   ["triage", "help-beside", async (p) => { await click(".now .help")(p); await p.mouse.click(4, 4); await p.waitForTimeout(350); if (await p.locator("dialog[open], .bubble").count()) throw new Error("a click beside the window leaves something open"); }],
-  ["paused", "abandon", click(".gobar .btn.danger")], ["failed", "report", click(".gobar .btn:not(.primary)")],
+  ["paused", "abandon", click(".gobar .btn.danger")], ["failed", "report", report(".gobar .btn:not(.primary)")], ["paused-offline", "report", report(".banner .btn")],
   ["need", "missing", click(".gobar .primary")], ["plan", "add", async (p) => { await p.locator(".fold summary").click(); const f = p.getByRole("textbox", { name: /GGUF/ }); if ((await f.count()) !== 1) throw new Error("the path field has no name"); await f.fill("notes.txt"); await p.locator(".add .btn").click(); await p.waitForTimeout(350); }],
   ["answer", "command", click(".launch .btn:nth-child(3)")], ["answer", "shortcut", click(".launch .btn:nth-child(2)")], ["answer", "export", next(2)], ["answer", "share", next(3)], ["answer", "clean", next(4)],
   ["answer", "clean-list", async (p) => { await next(4)(p); await click("dialog .primary")(p); }], ["one-failed", "open", click(".fold summary")],
   ["details", "tip", async (p) => { const b = await p.locator(".chart").first().boundingBox(); await p.mouse.wheel(0, b.y - 100); await p.waitForTimeout(400); const c = await p.locator(".chart").first().boundingBox(); for (let x = 60; x < c.width - 20 && !(await p.locator(".chart-tip").count()); x += 6) for (const y of [40, 48, 56, 64]) await p.mouse.move(c.x + x, c.y + y); if (!(await p.locator(".chart-tip").count())) throw new Error("no tip on the chart"); }],
   ["details", "tuning", click(".tabs a:nth-child(2)")], ["details", "families", click(".tabs a:nth-child(3)")], ["details", "conditions", click(".tabs a:nth-child(4)")],
   ["unreadable", "answer", open("#/answer")], ["unreadable", "conditions", open("#/details?tab=conditions")],
+  ["settings", "report", report(".settings [class=row] > .btn")], ["settings", "report-saved", async (p) => { await report(".settings [class=row] > .btn")(p); await click("dialog .primary")(p); await p.getByText("omnitalon-report-").waitFor(); }],
+  ["settings", "report-github", async (p) => { await report(".settings [class=row] > .btn")(p); await click("dialog footer .btn")(p); await p.locator("dialog a.btn").waitFor(); }],
   ["settings", "stop", click(".settings > section:last-child .danger")], ["settings", "quit", async (p) => { await click(".settings > section:last-child .danger")(p); await click("dialog .danger")(p); }],
 ];
 // The program answers with an error on purpose there: the browser writes it in its console.

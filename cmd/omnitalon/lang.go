@@ -40,6 +40,9 @@ func helpText() string {
   omnitalon try --need BESOIN     un essai dans le terminal ; Ctrl-C le met en pause, la même commande le reprend
                                   besoins : chat, documents, code, tools, reason ; détails : omnitalon try --help
   omnitalon diag [--out FICHIER]  ce que le programme lit du PC et de ses cartes, sans donnée personnelle
+  omnitalon report [--out FICHIER]
+                                  écrit dans Téléchargements un fichier de diagnostic, sans donnée personnelle, à envoyer
+                                  quand quelque chose ne marche pas
   omnitalon uninstall --models keep|delete
                                   efface ce que le programme a créé, en gardant ou non les modèles téléchargés
   omnitalon version
@@ -55,6 +58,8 @@ func helpText() string {
   omnitalon try --need NEED       a trial in the terminal; Ctrl-C pauses it, the same command resumes it
                                   needs: chat, documents, code, tools, reason; more: omnitalon try --help
   omnitalon diag [--out FILE]     what the program reads of the PC and of its cards, without personal data
+  omnitalon report [--out FILE]   writes a diagnostic file in Downloads, without personal data, to send when something
+                                  does not work
   omnitalon uninstall --models keep|delete
                                   removes what the program created, and keeps or deletes the models it downloaded
   omnitalon version

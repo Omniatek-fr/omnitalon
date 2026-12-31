@@ -11,7 +11,7 @@ body:
     id: report
     attributes:
       label: Report
-      description: The text of the report, as Omnitalon showed it.
+      description: The text of the report, as Omnitalon showed it. The diagnostic file says more. Save it from the settings of Omnitalon, or with "omnitalon report", read it, and drop it in this field.
     validations:
       required: true
   - type: textarea

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Card, type Formula, type Live, type Phase, type Run } from "../api.ts";
-import { Confirm, ShareDialog } from "../components/Actions.tsx";
+import { Confirm, Diagnostic, TrialFault } from "../components/Actions.tsx";
 import Bench from "../components/Bench.tsx";
 import { Banner, FaultBanner, Page, Progress } from "../components/Bits.tsx";
 import Curve from "../components/Curve.tsx";
@@ -20,7 +20,7 @@ export default function RunScreen() {
   const { i18n, names, learn } = useApp();
   const { t, dur } = i18n;
   const run = useStore((s) => s.run), live = useStore((s) => s.live), streaming = useStore((s) => s.streaming);
-  const [ask, setAsk] = useState<"stop" | "abandon" | "report" | null>(null);
+  const [ask, setAsk] = useState<"stop" | "abandon" | null>(null);
   const act = useAction();
   // A model that has no result yet is only known by its identifier: the plan has its name.
   const unnamed = active(run) && run && run.model && !run.ranking?.some((r) => r.model === run.model) ? run.model : "";
@@ -54,14 +54,14 @@ export default function RunScreen() {
         <button type="button" className="btn danger" onClick={() => setAsk("abandon")}>{t("run.abandon")}</button>
         <button type="button" className="btn primary" disabled={act.busy} onClick={() => act.run(async () => { await takeRun(api.resume); })}><Icon name="play" size={16} />{t("run.resume")}</button></>}
       {run.state === "failed" && <>
-        <button type="button" className="btn" onClick={() => setAsk("report")}><Icon name="share" size={16} />{t("run.report")}</button>
+        <Diagnostic id={run.id || undefined} />
         <a className="btn primary" href={href("need")}>{t("run.newPlan")}<Icon name="next" size={16} /></a></>}
       {run.state === "done" && <a className="btn primary" href={href("answer", { id: run.id })}>{t("run.see")}<Icon name="next" size={16} /></a>}
       {run.state === "none" && <a className="btn primary" href={href("pc")}>{t("run.newPlan")}<Icon name="next" size={16} /></a>}
     </>}>
       <p className="sr-only" role="status">{running ? t("run.status", { phase: title, model: run.left_s >= 0 ? t("run.left", { x: dur(Math.round(run.left_s / 600) * 600 || 60) }) : "" }) : title}</p>
-      {act.fault && <FaultBanner fault={act.fault} />}
-      {run.fault && <FaultBanner fault={run.fault} tone={run.state === "failed" ? "ko" : "warn"} />}
+      {act.fault && <TrialFault fault={act.fault} id={run.id || undefined} />}
+      {run.fault && (run.state === "failed" ? <FaultBanner fault={run.fault} /> : <TrialFault fault={run.fault} id={run.id || undefined} tone="warn" />)}
       {open && <Phases run={run} phase={phase} live={live} />}
       {open && (
         <div className="split wide-right">
@@ -75,7 +75,6 @@ export default function RunScreen() {
       {!open && rows.length > 0 && <section><h2>{t("run.ranking")}</h2><Bench rows={rows} threshold={THRESHOLD[run.need.priority]} /></section>}
       {ask === "stop" && <Confirm title={t("run.stop.title")} text={t("run.stop.text")} keep={t("run.stop.keep")} act={<><Icon name="stop" size={16} />{t("run.stop")}</>} onAct={async () => { await takeRun(api.stop); }} onClose={() => setAsk(null)} />}
       {ask === "abandon" && <Confirm title={t("run.abandon.title")} text={t("run.abandon.text")} keep={t("run.abandon.keep")} act={t("run.abandon")} onAct={async () => { await takeRun(api.abandon); go("need"); }} onClose={() => setAsk(null)} />}
-      {ask === "report" && <ShareDialog kind="problem" id={run.id || undefined} onClose={() => setAsk(null)} />}
     </Page>
   );
 }

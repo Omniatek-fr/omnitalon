@@ -18,6 +18,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
 	"github.com/Omniatek-fr/omnitalon/internal/instance"
 	"github.com/Omniatek-fr/omnitalon/internal/launch"
+	"github.com/Omniatek-fr/omnitalon/internal/report"
 	"github.com/Omniatek-fr/omnitalon/internal/server"
 	"github.com/Omniatek-fr/omnitalon/internal/trial/demo"
 )
@@ -55,17 +56,11 @@ func fail(err error) int {
 	return 1
 }
 
-// logTo keeps the log in a file, and the one before beside it when it grows.
-func logTo(dir string) {
-	path := filepath.Join(dir, "omnitalon.log")
-	if info, err := os.Stat(path); err == nil && info.Size() > 2<<20 {
-		old := filepath.Join(dir, "omnitalon.old.log")
-		os.Remove(old)
-		os.Rename(path, old)
-	}
-	if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-		log.SetOutput(f)
-	}
+// failReport is fail where no page can give the diagnostic file.
+func failReport(err error) int {
+	tellError(explain(err) + "\n" + say("Pour aider à corriger : « omnitalon report » écrit un fichier de diagnostic à envoyer.", "To help fix it: \"omnitalon report\" writes a diagnostic file to send."))
+	log.Print(err)
+	return 1
 }
 
 // runInterface serves the interface until the user stops it, or until nothing has used it for ten minutes. command is "launch"
@@ -115,9 +110,12 @@ func runInterface(command string, args []string) int {
 	publish := func(address, token string) error { return nil }
 	var state instance.State
 	if *isDemo {
-		if core, err = app.OpenDemo(version, demo.Pace); err != nil {
+		d, err := app.OpenDemo(version, demo.Pace)
+		if err != nil {
 			return fail(err)
 		}
+		core = d
+		report.LogTo(d.Dir(), version, args, false)
 	} else {
 		dir, err := dataFolder(*data)
 		if err != nil {
@@ -137,14 +135,14 @@ func runInterface(command string, args []string) int {
 			return 0
 		}
 		defer lock.Release() // the very last thing
-		logTo(dir)
-		log.Printf("omnitalon %s", version)
+		report.LogTo(dir, version, append([]string{command}, args...), true)
 		if core, err = app.Open(dir, version); err != nil {
-			return fail(err)
+			return failReport(err)
 		}
 		publish = func(address, token string) error { return lock.Publish(instance.State{Address: address, Token: token}) }
 	}
 	defer func() {
+		log.Print("the program ends")
 		if err := core.Close(); err != nil {
 			log.Printf("end: %v", err)
 		}
@@ -158,15 +156,11 @@ func runInterface(command string, args []string) int {
 		return nil
 	})
 	if err != nil {
-		return fail(err)
+		return failReport(err)
 	}
 	first := state
 	if command == "launch" {
-		go func() {
-			if _, err := core.Launch(ctx, trialID); err != nil {
-				log.Printf("launch: %v", err)
-			}
-		}()
+		go core.Launch(ctx, trialID) // the page tells why it fails, and the log too
 	}
 	show(first)
 	alive, end := context.WithCancel(ctx)

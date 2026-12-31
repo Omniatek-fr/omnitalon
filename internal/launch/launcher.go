@@ -158,6 +158,15 @@ func (l *Launcher) stop() error {
 	return nil
 }
 
+// Look is State for the diagnostic file: it counts no miss, so that the page still learns that the model died.
+func (l *Launcher) Look() api.Launched {
+	r := l.current()
+	if r == nil {
+		return api.Launched{}
+	}
+	return launched(r, healthy(r.spec.Port))
+}
+
 // State asks the engine. A model is reported as stopped, with the fault, after missesToStop failed answers in a row.
 func (l *Launcher) State() api.Launched {
 	r := l.current()
@@ -178,7 +187,13 @@ func (l *Launcher) State() api.Launched {
 		return launched(r, true)
 	}
 	dead := launched(r, false)
-	dead.Fault = fault.New("engine.dies", nil, "reason", "launch")
+	var how error
+	if srv, ok := r.proc.(*llamacpp.Server); ok {
+		if text := srv.Ended(); text != "" {
+			how = errors.New(text)
+		}
+	}
+	dead.Fault = fault.New("engine.dies", how, "reason", "launch")
 	if l.work.TryLock() { // not while a start or a stop is going on
 		if l.current() == r && r.proc.Stop() == nil {
 			l.mu.Lock()

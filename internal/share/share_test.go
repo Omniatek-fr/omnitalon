@@ -14,7 +14,7 @@ import (
 )
 
 // Invented names only.
-var who = Masker{User: "alice", Host: "BOX-7", Home: `C:\Users\alice smith`, Paths: []string{`D:\Mes modèles`}}
+var who = Masker{Users: []string{"alice"}, Hosts: []string{"BOX-7"}, Homes: []string{`C:\Users\alice smith`}, Models: []string{`D:\Mes modèles`}}
 
 func TestMaskHidesNamesPathsAndSerials(t *testing.T) {
 	in := strings.Join([]string{
@@ -22,7 +22,7 @@ func TestMaskHidesNamesPathsAndSerials(t *testing.T) {
 		`d:/mes modèles/q4.gguf`,
 		`home C:\Users\alice smith\AppData\Local\omnitalon\x.log`,
 		`other E:\stuff\a.bin and \\nas\share\b and /home/bob/c and /mnt/disk/d`,
-		`user alice on BOX-7, alice_x stays, Alice.`,
+		`user alice on BOX-7, alice_x too, Alice.`,
 		`GPU-5f3a9c10-1b2c-4d5e-8f60-0123456789ab uuid=123e4567-e89b-12d3-a456-426614174000 Serial Number: ABC123XYZ`,
 		`mac 00:1A:2B:3C:4D:5E hash 0123456789abcdef0123`,
 		`pci 0000:03:00.0 stays`,
@@ -33,7 +33,7 @@ func TestMaskHidesNamesPathsAndSerials(t *testing.T) {
 			t.Errorf("%q leaks:\n%s", leak, out)
 		}
 	}
-	for _, keep := range []string{"<models>", "<home>", "<user> on <pc>", "alice_x stays", "<user>.", "0000:03:00.0 stays", "Serial Number: <serial>"} {
+	for _, keep := range []string{"<models>", "<home>", "<user> on <pc>", "<user>_x too", "<user>.", "0000:03:00.0 stays", "Serial Number: <serial>"} {
 		if !strings.Contains(out, keep) {
 			t.Errorf("%q missing:\n%s", keep, out)
 		}
@@ -41,7 +41,7 @@ func TestMaskHidesNamesPathsAndSerials(t *testing.T) {
 }
 
 func TestMaskLeavesShortOrEmptyNamesAlone(t *testing.T) {
-	m := Masker{User: "a", Host: ""}
+	m := Masker{Users: []string{"a", "."}, Hosts: []string{""}}
 	if got := m.Mask("a cat at home"); got != "a cat at home" {
 		t.Fatal(got)
 	}
@@ -177,7 +177,7 @@ func TestEveryQueryKeyIsAnIdOfItsTemplate(t *testing.T) {
 }
 
 func TestMaskPathsWithSpacesOtherUnixFoldersAndNames(t *testing.T) {
-	m := Masker{User: "alice", Name: "Alice Martin", Host: "BOX-7"}
+	m := Masker{Users: []string{"alice", "Alice Martin"}, Hosts: []string{"BOX-7"}}
 	for in, leak := range map[string]string{
 		`load D:\Mes Modèles\a.gguf now`: "Mod",
 		`load /models/x/a.gguf now`:      "models",
@@ -198,5 +198,68 @@ func TestMaskPathsWithSpacesOtherUnixFoldersAndNames(t *testing.T) {
 	}
 	if out := m.Mask(`load D:\Mes Modèles\a.gguf now`); out != `load <path> now` {
 		t.Fatal(out)
+	}
+}
+
+func TestMaskHidesTheUserAndThePC(t *testing.T) {
+	windows := Masker{Homes: []string{`C:\Users\Zoé Lormont`}, Users: []string{"Zoé Lormont", "Zoé", "Lormont", "al"}, Hosts: []string{"SALON-ZL", "salon-zl.lan"}}
+	linux := Masker{Homes: []string{"/srv/people/lormont"}, Users: []string{"lormont"}, Hosts: []string{"salon"}}
+	mac := Masker{Homes: []string{"/Users/jdupuis"}, Users: []string{"jdupuis", "Jean Dupuis", "Jean", "Dupuis"}, Hosts: []string{"Jeans-MacBook-Pro.local", "Jeans-MacBook-Pro", "Jean’s MacBook Pro"}}
+	plain := Masker{Users: []string{".", "Windows User", "Windows", "User", "debian", "nvidia"}, Hosts: []string{"debian"}}
+	for _, c := range []struct {
+		id         Masker
+		text, want string
+	}{
+		{windows, `loaded C:\Users\Zoé Lormont\AppData\Local\Omnitalon\ggml-vulkan.dll`, `loaded <home>\AppData\Local\Omnitalon\ggml-vulkan.dll`},
+		{windows, `"c:\\users\\zoé lormont\\x" c:/Users/ZOÉ LORMONT/y`, `"<home>\\x" <home>/y`},
+		{windows, `C:\Users\ZOLORM~1\AppData\Local\Temp`, `C:\Users\<user>\AppData\Local\Temp`},
+		{windows, `D:\Users\someone else\models`, `D:\Users\<user>\models`},
+		{windows, "salon-zl.lan, Salon-ZL, SALON-ZL\\Zoé", `<pc>, <pc>, <pc>\<user>`},
+		{windows, "total 12, al 3, LORMONTbackup", "total 12, <user> 3, <user>backup"},
+		{windows, "GPU-1a2b3c4d-1111-2222-3333-1234567890ab\nSerial Number : 0324718001234\nboard serial=AB-12 34\n", "<serial>\nSerial Number : <serial>\nboard serial=<serial>\n"},
+		{windows, "serial_number: 03247\nSerialNumber=0324\nSerial 0324718001234\nS/N 12345, S/N: X1\ngpu_serial=77\nSerial No. 5-A", "serial_number: <serial>\nSerialNumber=<serial>\nSerial <serial>\nS/N <serial>, S/N: <serial>\ngpu_serial=<serial>\nSerial No. <serial>"},
+		{windows, "serial port closed, deserialized 12 classes/names", "serial port closed, deserialized 12 classes/names"},
+		{plain, "Windows 11 (10.0.26100), Debian. NVIDIA", "Windows 11 (10.0.26100), Debian. NVIDIA"},
+		{plain, `C:\Users\Windows User\x /home/user/x Windows User on DEBIAN`, `C:\Users\<user>\x /home/<user>/x <user> on DEBIAN`},
+		{Masker{Users: []string{"home", "serial"}, Hosts: []string{"pc"}}, "/home/x/y PC serial=12", "/<user>/<user>/y <pc> <user>=<serial>"},
+		{windows, "00-11-22-aa-bb-cc S-1-5-21-1004336348-1177238915-682003330-1001", "<serial> <serial>"},
+		{linux, "/srv/people/lormont/.local/share /home/lormont/x lormont@salon", "<home>/.local/share /home/<user>/x <user>@<pc>"},
+		{linux, "0000:03:00.0 luid_0x00000000_0x0000d3b4_phys_0 = 2147483648", "0000:03:00.0 luid_0x00000000_0x0000d3b4_phys_0 = 2147483648"},
+		{windows, `C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe C:\Windows\System32\nvcuda.dll`, `C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe C:\Windows\System32\nvcuda.dll`},
+		{mac, "/Users/jdupuis/Library/x /Users/jdupuisard/x Jeans-MacBook-Pro.local Jean’s MacBook Pro", "<home>/Library/x /Users/<user>/x <pc> <pc>"},
+		{mac, "Apple M2 Pro, MacBook Pro, MacBookPro18,3, macos-arm64", "Apple M2 Pro, MacBook Pro, MacBookPro18,3, macos-arm64"},
+		{mac, "/Users/runner/work/llama.cpp/ggml/src/ggml-metal.m:123: GGML_ASSERT failed", "/Users/<user>/work/llama.cpp/ggml/src/ggml-metal.m:123: GGML_ASSERT failed"},
+		{mac, "folder /Volumes/Disque de Jean/llm/x.gguf", "folder <path>"},
+		{mac, "/System/Library/Frameworks/Metal.framework /opt/homebrew/bin/x /private/var/folders/ab/c1/T/x", "/System/Library/Frameworks/Metal.framework /opt/homebrew/bin/x <path>"},
+		{mac, "Serial Number (system): C02XK0AAJGH5\nHardware UUID: 11111111-2222-3333-4444-555555555555\n\"IOPlatformSerialNumber\" = \"C02XK0AAJGH5\"", "Serial Number (system): <serial>\nHardware UUID: <serial>\n\"IOPlatformSerialNumber\" = <serial>"},
+		{Masker{}, "Provisioning UDID: 00008103-000A1B2C3D4E001E", "Provisioning UDID: <serial>"},
+		{Masker{}, "score 0.8333333333333334 of 12345678901234567890, 0123456789abcdef0123", "score 0.8333333333333334 of 12345678901234567890, <serial>"},
+		{Masker{}, `mkdir E:\Mes essais\LLM perso: Access is denied. mkdir /data/Letters of Zoe: permission denied`, `mkdir <path>: Access is denied. mkdir <path>: permission denied`},
+		{Masker{}, `{"a":"/data/Letters of Zoe/llm","b":"E:\\Mes essais\\LLM"} ["C:\Windows\x y" "-m"]`, `{"a":"<path>","b":"<path>"} ["C:\Windows\x y" "-m"]`},
+		{Masker{}, `D:\a\llama.cpp\llama.cpp\ggml\src\ggml-vulkan.cpp:12: GGML_ASSERT failed`, `D:\a\llama.cpp\llama.cpp\ggml\src\ggml-vulkan.cpp:12: GGML_ASSERT failed`},
+		{Masker{}, "MacBook-Pro-de-Zoe zoes-imac.lan DESKTOP-1A2B3C4", "<pc> <pc> <pc>"},
+		{Masker{}, "zoe.lormont+x@example.org wrote", "<email> wrote"},
+		{Masker{}, `http://127.0.0.1:21100/#t=ABCDEFGHIJKLMNOPQRSTUV2345 {"token":"ABCDEFGHIJKLMNOPQRSTUV2345"} ABCDEFGHIJKLMNOPQRSTUV2345`, `http://127.0.0.1:21100/#t=<secret> {"token":"<secret>"} <secret>`},
+		{Masker{}, "hf_AbCdEfGhIjKlMnOpQr Authorization: Bearer abc.def http://me:pass@proxy:3128", "<secret> Authorization: Bearer <secret> http://<secret>@proxy:3128"},
+		{Masker{}, `Get "https://cas-bridge.xethub.hf.co/x?X-Amz-Signature=ab&user_id=12": read tcp 192.168.1.23:52344->140.82.121.3:443`, `Get "https://cas-bridge.xethub.hf.co/x?<query>": read tcp <ip>:52344->140.82.121.3:443`},
+	} {
+		if got := c.id.Mask(c.text); got != c.want {
+			t.Errorf("%q\n gave %q\n want %q", c.text, got, c.want)
+		}
+	}
+}
+
+// The folder of the models is hidden whole, and so are those above it: the report reads them when it does not exist yet.
+func TestMaskKnownFolders(t *testing.T) {
+	m := Masker{Homes: []string{`C:\Users\zoé`}, Models: []string{`E:\Mes essais\LLM de Zoé`, `C:\Users\zoé\AppData\Local\Omnitalon\models`}, Data: `C:\Users\zoé\AppData\Local\Omnitalon`}
+	for in, want := range map[string]string{
+		`folder E:\Mes essais\LLM de Zoé`: `folder <models>`,
+		`folder E:\Mes essais`:            `folder <path>`,
+		`C:\Users\zoé\AppData\Local\Omnitalon\engine.log C:/users/ZOÉ/appdata/local/omnitalon/models/x.gguf`: `<data>\engine.log <models>/x.gguf`,
+		`{"folder":"C:\\Users\\zoé\\AppData\\Local\\Omnitalon\\models\\x"}`:                                  `{"folder":"<models>\\x"}`,
+	} {
+		if got := m.Mask(in); got != want {
+			t.Errorf("%q\n gave %q\n want %q", in, got, want)
+		}
 	}
 }

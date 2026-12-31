@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
+	"time"
 
 	"github.com/Omniatek-fr/omnitalon/internal/api"
 	"github.com/Omniatek-fr/omnitalon/internal/engine"
@@ -16,6 +16,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/instance"
 	"github.com/Omniatek-fr/omnitalon/internal/launch"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
+	"github.com/Omniatek-fr/omnitalon/internal/report"
 	"github.com/Omniatek-fr/omnitalon/internal/share"
 	"github.com/Omniatek-fr/omnitalon/internal/store"
 )
@@ -79,26 +80,40 @@ func (a *App) Launch(ctx context.Context, id int64) (api.Launched, error) {
 	}
 	a.starting.Store(true)
 	defer a.starting.Store(false)
+	begin := time.Now()
+	l, err := a.launch(ctx, id)
+	if err != nil {
+		log.Printf("launch of the model of trial %d: failed after %.1f s: %s", id, time.Since(begin).Seconds(), fault.Of(err).Line())
+	} else {
+		log.Printf("launch of the model of trial %d: %s answers after %.1f s", id, l.Model, time.Since(begin).Seconds())
+	}
+	return l, a.failed(err)
+}
+
+func (a *App) launch(ctx context.Context, id int64) (api.Launched, error) {
 	t, err := a.target(id)
 	if err != nil {
-		return api.Launched{}, a.failed(err)
+		return api.Launched{}, err
 	}
+	log.Printf("launch of the model of trial %d: %s, measured with %q", id, t.Config.Line(), t.Measured)
 	for _, f := range t.Config.Files {
 		if _, err := os.Stat(f); err != nil {
-			return api.Launched{}, a.failed(fault.New("model.missing", withoutPath(err), "model", t.Name))
+			return api.Launched{}, fault.New("model.missing", withoutPath(err), "model", t.Name)
 		}
 	}
 	in, err := a.install(ctx, t.Config.Variant, nil)
 	if err != nil {
-		return api.Launched{}, a.failed(err)
+		return api.Launched{}, err
 	}
 	t.Server = in.Server
-	l, err := a.launcher.Start(ctx, t)
-	return l, a.failed(err)
+	return a.launcher.Start(ctx, t)
 }
 
 func (a *App) StopLaunch(context.Context) (api.Launched, error) {
 	err := a.launcher.Stop()
+	if err == nil {
+		log.Print("the launched model is stopped")
+	}
 	return a.launcher.State(), a.failed(err)
 }
 
@@ -108,6 +123,7 @@ func (a *App) Launched(context.Context) (api.Launched, error) {
 		l.Fault = nil
 	}
 	if l.Fault != nil {
+		log.Printf("the launched model does not answer any more: %s", l.Fault.Line())
 		a.remember(l.Fault)
 	}
 	return l, nil
@@ -235,11 +251,7 @@ func (a *App) Cleanup(_ context.Context, ids []string, confirm bool) ([]api.Pres
 
 // Share writes what the user may send. Nothing leaves the PC here.
 func (a *App) Share(ctx context.Context, id int64, kind, lang string) (text, url string, err error) {
-	paths := []string{a.settings().Folder, a.dir}
-	for _, f := range a.added(a.changes()) {
-		paths = append(paths, f.Paths...)
-	}
-	mask := share.Here(paths...)
+	mask := a.source().Mask
 	if kind == "card" {
 		answer, err := a.Answer(ctx, id)
 		if err != nil {
@@ -257,7 +269,8 @@ func (a *App) Share(ctx context.Context, id int64, kind, lang string) (text, url
 	}
 	run := a.runner.Run()
 	f.Need, f.Model, f.Variant = run.Need, run.Model, run.Variant
-	f.Log = lastLines(newest(a.logFile("engine"), a.logFile("launch")), 25)
+	file := newest(a.logFile("engine"), a.logFile("launch"))
+	f.Log = report.EngineTail(file, file == a.logFile("launch"), 25)
 	t := share.Problem(lang, f, mask)
 	return t.Text, t.URL, nil
 }
@@ -272,22 +285,10 @@ func newest(a, b string) string {
 	return a
 }
 
-func lastLines(path string, n int) []string {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	if len(b) > 64<<10 {
-		b = b[len(b)-64<<10:]
-	}
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-	return lines[max(0, len(lines)-n):]
-}
-
 // UninstallPlan lists what the program created in its folder and elsewhere. The caller holds the lock.
 func UninstallPlan(dir string) (launch.Plan, error) {
 	p := launch.Plan{Data: dir, Folder: defaultFolder(dir), Remove: append(launch.SQLiteFiles(DatabasePath(dir)), engine.Root(dir))}
-	for _, name := range []string{"omnitalon.log", "omnitalon.old.log", "engine.log", "launch.log"} {
+	for _, name := range report.Logs {
 		p.Remove = append(p.Remove, filepath.Join(dir, name))
 	}
 	if _, err := os.Stat(DatabasePath(dir)); err != nil {

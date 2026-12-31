@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/ncruces/go-sqlite3"
@@ -42,6 +45,60 @@ func Open(path string) (*Store, error) {
 		return nil, full(err)
 	}
 	return s, nil
+}
+
+// OpenCopy opens a copy of the database in folder, and leaves the one of a program that runs alone.
+func OpenCopy(path, folder string) (*Store, error) {
+	copied := filepath.Join(folder, filepath.Base(path))
+	var err error
+	for range 5 { // the program may write between the two files
+		var before, after string
+		before, err = stamp(path)
+		for _, suffix := range []string{"", "-wal"} {
+			if e := copyFile(path+suffix, copied+suffix); e != nil && !(suffix != "" && errors.Is(e, os.ErrNotExist)) {
+				err = errors.Join(err, e)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		if after, err = stamp(path); err == nil && after == before {
+			break
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return Open(copied)
+}
+
+func stamp(path string) (string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	text := fmt.Sprint(info.Size(), info.ModTime().UnixNano())
+	if info, err := os.Stat(path + "-wal"); err == nil {
+		text += fmt.Sprint(" ", info.Size(), info.ModTime().UnixNano())
+	}
+	return text, nil
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if errors.Is(err, os.ErrNotExist) {
+		os.Remove(to) // of the try before
+	}
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Close())
 }
 
 func (s *Store) prepare() error {
@@ -156,6 +213,24 @@ func (s *Store) SetSetting(key string, v any) error {
 		return err
 	}
 	return s.exec("INSERT INTO setting VALUES(?,?) ON CONFLICT DO UPDATE SET value=excluded.value", key, string(b))
+}
+
+// AllSettings gives every key with its JSON.
+func (s *Store) AllSettings() ([][2]string, error) {
+	rows, err := s.db.Query("SELECT key, value FROM setting ORDER BY key")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][2]string
+	for rows.Next() {
+		var kv [2]string
+		if err := rows.Scan(&kv[0], &kv[1]); err != nil {
+			return out, err
+		}
+		out = append(out, kv)
+	}
+	return out, rows.Err()
 }
 
 // File is a file that the program downloaded.
