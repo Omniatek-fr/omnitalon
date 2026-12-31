@@ -7,7 +7,9 @@ set -euo pipefail
 
 version="${1:?usage: tools/macos-trial.sh <version> <archive>}"
 archive="${2:?usage: tools/macos-trial.sh <version> <archive>}"
-checkout=${RUNNER_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}
+# On a machine of GitHub, the whole work folder: beside the repository, the runner keeps notes in a folder of the same name.
+checkout=${RUNNER_WORKSPACE:+$(dirname "$RUNNER_WORKSPACE")}
+checkout=${checkout:-$(cd "$(dirname "$0")/.." && pwd)}
 app="$HOME/Applications/Omnitalon.app"
 omnitalon="$HOME/.local/bin/omnitalon"
 programs="$HOME/(Applications/Omnitalon[.]app/Contents/MacOS|[.]local/bin)/omnitalon" # for pgrep, on whole command lines
@@ -66,8 +68,8 @@ open -g "$app"
 within 30 running || die "the application does not start"
 sleep 8
 running || die "the application started, then ended"
-# Without a window, macOS may see an application that does not answer. The second start is the one of a user who closed the page.
-open -g "$app" || echo "::warning::the Finder cannot open the application a second time while it runs"
+# The second start is the one of a user who closed the page.
+open -g "$app" || die "the application does not open a second time while it runs"
 sleep 3 # a second program that finds the first one ends by itself
 "$omnitalon" stop
 within 20 stopped || die "the application is still there after stop"
@@ -85,7 +87,7 @@ tied() { # hidden command, line
 	local parent=$! child
 	within 300 grep -q "^$2 " "$work/$1.txt" || die "$1: $(cat "$work/$1.txt")"
 	child=$(sed -n "s/^$2 //p" "$work/$1.txt")
-	ps -o pid=,command= -p "$child" || die "$1: no process $child"
+	ps -o pid= -o command= -p "$child" || die "$1: no process $child"
 	kill -9 "$parent"
 	within 10 gone "$child" || {
 		kill -9 "$child"

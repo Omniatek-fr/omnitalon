@@ -85,7 +85,7 @@ Elle télécharge l'archive, contrôle ses fichiers, copie Omnitalon dans le dos
 
 Omnitalon n'a ni fenêtre ni icône dans le Dock : c'est une page de ton navigateur. *Réglages*, *Arrêter Omnitalon* l'arrête ; il s'arrête aussi tout seul après dix minutes sans utilisation.
 
-**Envoyer le fichier de diagnostic.** Si quelque chose échoue, ou pour dire que tout marche : dans Omnitalon, ouvre *Réglages*, puis *Fichier de diagnostic*. Tu vois le texte avant de l'envoyer. Si la page ne s'ouvre pas, colle ceci dans le Terminal :
+**Envoyer le fichier de diagnostic.** Si quelque chose échoue, ou pour dire que tout marche : dans Omnitalon, ouvre *Réglages*, puis *Fichier de diagnostic*. Tu vois le texte, puis tu l'enregistres dans un fichier à envoyer. Si la page ne s'ouvre pas, colle ceci dans le Terminal : il écrit le fichier dans *Téléchargements*.
 
 ```sh
 ~/.local/bin/omnitalon report

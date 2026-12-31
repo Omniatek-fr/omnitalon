@@ -85,7 +85,7 @@ It downloads the archive, checks its files, copies Omnitalon into the *Applicati
 
 Omnitalon has no window and no icon in the Dock: it is a page of your browser. *Settings*, *Stop Omnitalon* stops it; it also stops by itself after ten minutes without use.
 
-**Send the diagnostic file.** If something fails, or to say that everything works: in Omnitalon, open *Settings*, then *Diagnostic file*. You see the text before you send it. If the page does not open, paste this in the Terminal:
+**Send the diagnostic file.** If something fails, or to say that everything works: in Omnitalon, open *Settings*, then *Diagnostic file*. You see the text, and you save it as a file to send. If the page does not open, paste this in the Terminal: it writes the file in *Downloads*.
 
 ```sh
 ~/.local/bin/omnitalon report
