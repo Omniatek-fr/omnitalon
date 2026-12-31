@@ -84,7 +84,9 @@ Le code écrit par les modèles testés s'exécute en WebAssembly, dans un proce
 
 ## Donner ton avis
 
-*Partager ma fiche* et *Signaler un problème* te montrent un texte sans ton nom, ni celui de ton PC, ni tes dossiers. Tu peux le modifier. Il quitte ton PC seulement si tu le copies ou si tu ouvres le formulaire GitHub, qui le reçoit déjà rempli ; il devient public quand tu envoies le formulaire. `omnitalon diag` affiche ce que le programme lit de tes cartes : c'est utile quand une carte n'est pas reconnue.
+Quand quelque chose échoue, *Fichier de diagnostic*, sur l'écran de la panne et dans les réglages, te montre un fichier texte qui décrit ton PC, les derniers essais et ce qui a échoué, sans ton nom, ni celui de ton PC, ni tes dossiers, ni tes discussions. Enregistre-le, relis-le, puis envoie-le à la personne qui t'a proposé Omnitalon, ou joins-le à un ticket GitHub. Si l'interface ne s'ouvre pas, `omnitalon report` écrit le même fichier dans ton dossier Téléchargements.
+
+*Partager ma fiche* et *Signaler sur GitHub* te montrent un texte sans ton nom, ni celui de ton PC, ni tes dossiers. Tu peux le modifier. Il quitte ton PC seulement si tu le copies ou si tu ouvres le formulaire GitHub, qui le reçoit déjà rempli ; il devient public quand tu envoies le formulaire. `omnitalon diag` affiche ce que le programme lit de tes cartes : c'est utile quand une carte n'est pas reconnue.
 
 ## Compiler
 

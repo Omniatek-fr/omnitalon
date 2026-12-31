@@ -16,7 +16,8 @@ Omnitalon is one Go program. It serves its interface on 127.0.0.1, runs one engi
 | `store` | SQLite | types of the packages above, and of `api` |
 | `trial` | the next task from what the store holds, and the loop that runs it | all of the above |
 | `launch` | the chosen model for real use: start, command, shortcut, exports, clean-up, uninstall | `engine/llamacpp`, `measure`, `api`, `fault`, `hardware` |
-| `share` | texts to share, with private data masked | `api`, `fault`, `hardware` |
+| `share` | texts to share, and the one masking of private data | `api`, `fault`, `hardware` |
+| `report` | the diagnostic file, and the log of the program | `store`, `share`, `engine/llamacpp`, `hardware` |
 | `words` | the sentences of the interface, for the commands of the terminal. It embeds `web/src/i18n/*.json` | `fault` |
 | `instance` | folders, single instance, browser, sleep | `fault` |
 | `api` | JSON types of the interface | types only |
@@ -62,11 +63,21 @@ Everything is in one folder (`%LOCALAPPDATA%\Omnitalon`, `~/.local/share/omnital
 | `omnitalon-engine/` | llama.cpp, one folder per build and variant. The folders of other builds go at the start |
 | `models/` | `<repository>/<file>`, unless the settings give another folder |
 | `cache/<version>/` | compiled sandbox |
-| `omnitalon.log`, `engine.log`, `launch.log` | the program, the engine of the trial, the launched model |
+| `omnitalon.log`, `omnitalon.old.log` | the program: 2 MB at most, then it becomes the old one |
+| `engine.log`, `launch.log` | the last start of the engine of the trial, of the launched model |
+| `crash.log` | what Go says when a goroutine panics: moved to the log at the next start |
 | `instance.lock` | locked by the program that runs, for every session of the PC. The file stays |
 | `instance.json` | how to reach that program. Only its owner, or a program that has the lock, removes it |
 
 A file of a model is deleted only when the program downloaded it: it is then in the table `file`. A file that was there before is used where it is, and never replaced.
+
+## Diagnostic file
+
+A tester sends one text file, that `report.Build` writes for the pages and for `omnitalon report [--out FILE] [--data FOLDER]`: a header in French and in English, the program, what it is doing, the last trials with each step, the readings of the PC (those of `omnitalon diag`), the settings, and the end of the three logs. It stays under a million bytes and takes a minute at most: a part that fails or does not end says so, and the others are there. The command reads a copy of the database, so it works while the interface is open and when it cannot open.
+
+- `share.Masker` masks the whole text, the log when it is written, and the texts for GitHub. It knows the names of the user and of the PC, and the folders of the models; it finds by their form other personal folders, disks, serial numbers, e-mail and home network addresses, keys, and the token of the local address. The folders that every PC has stay.
+- The log never holds a question, an answer, a chat, nor the names of the programs of the user. llama-server quotes a request that it cannot read, or an answer: once it serves, only the lines of `launch.log` that hold numbers are kept.
+- The log says: the start (version, system, options without paths), each reading of the PC, each engine tried and the reason of a refusal with the end of its log, each download, each start of a model, each step of a trial, each fault answered to the pages, and the end. A start that does not follow an end means that the program was killed.
 
 ## Plan
 
@@ -100,6 +111,8 @@ JSON under `/api/v1`. Types: `internal/api/api.go`, mirrored by `web/src/api.ts`
 | `GET export?id=&to=ollama\|lmstudio` | `Export` |
 | `POST cleanup` `{ids, confirm}` | without `confirm`: the files that would go, `[]Present`; with it: done |
 | `GET share?id=&kind=card\|problem&lang=` | `{text, url}`: masked text, and a prefilled GitHub form |
+| `GET report` | `{text}`: the diagnostic file, masked. It takes some seconds, a minute at most |
+| `POST report` | `{path}`: writes the last text given by `GET report` in Downloads, else on the desktop, else in the home folder |
 | `GET settings`, `PUT settings` | `Settings` |
 | `POST quit` | stops the program |
 

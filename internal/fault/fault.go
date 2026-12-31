@@ -4,6 +4,9 @@ package fault
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 )
 
 // Fault is an error with a stable code ("engine.start") and the values its sentence needs.
@@ -27,6 +30,21 @@ func (f *Fault) Error() string {
 		return f.Code
 	}
 	return f.Code + ": " + f.Cause.Error()
+}
+
+// Line is the fault for the log of the program: its values, then its cause. The programs of the user are left out.
+func (f *Fault) Line() string {
+	var b strings.Builder
+	b.WriteString(f.Code)
+	for _, k := range slices.Sorted(maps.Keys(f.Params)) {
+		if k != "programs" {
+			fmt.Fprintf(&b, " %s=%v", k, f.Params[k])
+		}
+	}
+	if f.Cause != nil {
+		b.WriteString(": " + f.Cause.Error())
+	}
+	return b.String()
 }
 
 func (f *Fault) Unwrap() error { return f.Cause }

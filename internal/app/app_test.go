@@ -438,6 +438,9 @@ func TestDemoFromNeedToAnswer(t *testing.T) {
 			t.Errorf("%s: %q, %v", kind, text, err)
 		}
 	}
+	if text, err := d.Report(ctx); err != nil || !strings.Contains(text, "Demo card") || !strings.Contains(text, "answer: configuration") || strings.Contains(text, d.dir) {
+		t.Errorf("the diagnostic file: %s, %v", text, err)
+	}
 	l, err := d.Launch(ctx, 0)
 	must(err)
 	if !l.Running || l.Model != a.Winner.Model {

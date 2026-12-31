@@ -47,6 +47,11 @@ type Core interface {
 	Cleanup(ctx context.Context, ids []string, confirm bool) ([]api.Present, error)
 	Share(ctx context.Context, trial int64, kind, lang string) (text, url string, err error) // kind: "card" | "problem"
 
+	// Report gives the text of the diagnostic file. It takes some seconds, a minute at most. SaveReport writes the last one that
+	// was given in a file of the user, and gives its path.
+	Report(ctx context.Context) (text string, err error)
+	SaveReport(ctx context.Context) (path string, err error)
+
 	Settings(ctx context.Context) (api.Settings, error)
 	SetSettings(ctx context.Context, settings api.Settings) (api.Settings, error)
 }

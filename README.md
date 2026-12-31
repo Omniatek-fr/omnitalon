@@ -84,7 +84,9 @@ Code written by the models under test runs in WebAssembly, in a separate process
 
 ## Give feedback
 
-*Share my results* and *Report a problem* show you a text, without your name, the name of your PC or your folders. You can edit it. It leaves your PC only if you copy it or open the GitHub form, which receives it already filled in; it becomes public when you submit the form. `omnitalon diag` prints what the program reads of your cards: it helps when a card is not recognized.
+When something fails, *Diagnostic file*, on the screen of the failure and in the settings, shows you a text file that describes your PC, the last trials and what failed, without your name, the name of your PC or your folders, and without your chats. Save it, read it, then send it to the person who told you about Omnitalon, or attach it to an issue on GitHub. If the interface does not open, `omnitalon report` writes the same file in your Downloads folder.
+
+*Share my results* and *Report on GitHub* show you a text, without your name, the name of your PC or your folders. You can edit it. It leaves your PC only if you copy it or open the GitHub form, which receives it already filled in; it becomes public when you submit the form. `omnitalon diag` prints what the program reads of your cards: it helps when a card is not recognized.
 
 ## Build from source
 

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -56,6 +57,8 @@ type Server struct {
 	streams  atomic.Int32
 	lastSeen atomic.Int64 // nanoseconds since started
 	started  time.Time
+
+	logged atomic.Pointer[string] // the last fault written in the log: a page that asks again and again must not fill it
 
 	readTimeout, writeTimeout, heartbeat time.Duration
 	logf                                 func(format string, args ...any)
@@ -148,7 +151,14 @@ func (s *Server) handler() http.Handler {
 }
 
 func (s *Server) logRequest(r *http.Request, err error) {
-	s.logf("%s %s: %v", r.Method, r.URL.Path, err) // never the parameters: they come from the user
+	text := err.Error()
+	if f, ok := errors.AsType[*fault.Fault](err); ok {
+		text = f.Line()
+	}
+	text = fmt.Sprintf("%s %.200s: %s", r.Method, r.URL.Path, text) // never the parameters: they come from the user
+	if last := s.logged.Swap(&text); last == nil || *last != text {
+		s.logf("%s", text)
+	}
 }
 
 type textAnswer struct {
@@ -301,6 +311,15 @@ func (s *Server) routes() http.Handler {
 		}
 		text, url, err := core.Share(ctx, id, kind, lang)
 		return shareAnswer{Text: text, URL: url}, err
+	})
+
+	route("GET", "report", func(ctx context.Context, r *http.Request) (any, error) {
+		text, err := core.Report(ctx)
+		return textAnswer{Text: text}, err
+	})
+	route("POST", "report", func(ctx context.Context, r *http.Request) (any, error) {
+		path, err := core.SaveReport(ctx)
+		return pathBody{Path: path}, err
 	})
 
 	route("GET", "settings", func(ctx context.Context, r *http.Request) (any, error) { return core.Settings(ctx) })

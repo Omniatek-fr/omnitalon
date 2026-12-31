@@ -291,8 +291,14 @@ func (s starter) Start(ctx context.Context, c measure.Config) (*measure.Server, 
 		}
 		return nil, fault.New("model.memory", nil, "layers", info.CardLayers, "of", info.TotalLayers)
 	}
+	stop := func() error {
+		if srv.Ended() { // its log goes with the next start
+			log.Printf("the engine stopped on its own, end of its log:\n%s", strings.Join(srv.LogTail(), "\n"))
+		}
+		return srv.Stop()
+	}
 	return &measure.Server{URL: srv.BaseURL, Log: srv.LogPath, Command: srv.CommandLine, Info: measure.Info(info),
-		Placed: measure.Placed{Known: known, Cards: cards}, Stop: srv.Stop}, nil
+		Placed: measure.Placed{Known: known, Cards: cards}, Stop: stop}, nil
 }
 
 // startFault reads why a start failed. An error of the PC, and not of the model, is not a fault.

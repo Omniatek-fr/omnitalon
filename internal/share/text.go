@@ -43,6 +43,7 @@ var words = map[string]map[string]string{
 		"machine": "Machine", "os": "System", "cpu": "Processor", "ram": "Memory", "cards": "Cards", "driver": "Driver", "bank": "Question bank",
 		"program": "Program", "fault": "Fault", "values": "Values", "command": "Command", "log": "Engine log", "unknown": "unknown",
 		"tps": "tokens/s", "s": "s", "mib": "MiB", "threads": "threads", "asked": "questions", "card.where": "card",
+		"file": "Diagnostic file", "file.how": "more is in it. Save it from the settings of Omnitalon, or with \"omnitalon report\", and attach it here",
 		"spill.where": "card and memory", "ram.where": "memory", "first": "%d of the %d first questions, a rough idea",
 	},
 	"fr": {
@@ -53,6 +54,7 @@ var words = map[string]map[string]string{
 		"machine": "Machine", "os": "Système", "cpu": "Processeur", "ram": "Mémoire", "cards": "Cartes", "driver": "Pilote", "bank": "Banque de questions",
 		"program": "Programme", "fault": "Panne", "values": "Valeurs", "command": "Commande", "log": "Journal du moteur", "unknown": "inconnu",
 		"tps": "jetons/s", "s": "s", "mib": "Mio", "threads": "fils", "asked": "questions", "card.where": "la carte",
+		"file": "Fichier de diagnostic", "file.how": "il en dit plus. Enregistre-le depuis les réglages d’Omnitalon, ou avec « omnitalon report », et joins-le ici",
 		"spill.where": "la carte et la mémoire", "ram.where": "la mémoire", "first": "%d sur les %d premières questions, une idée approximative",
 	},
 }
@@ -151,6 +153,7 @@ func Card(lang string, a api.Answer, program string, m Masker) Text {
 func Problem(lang string, p Failure, m Masker) Text {
 	t := newWriter(lang)
 	t.b.WriteString("## " + t.t("problem") + "\n")
+	t.line("file", t.t("file.how"))
 	t.line("program", p.Program)
 	t.line("fault", cmp.Or(p.Fault.Code, t.t("unknown")))
 	if len(p.Fault.Params) > 0 {

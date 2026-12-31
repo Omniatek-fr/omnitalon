@@ -169,14 +169,14 @@ func prove(caller context.Context, in Installed, tiny string) error {
 			mib += v
 		}
 		if !known || mib <= 0 {
-			return fault.New("engine.offcard", nil, "variant", string(in.Variant))
+			return fault.New("engine.offcard", placement(srv.Log()), "variant", string(in.Variant))
 		}
 	}
 	if strings.TrimSpace(text) == "" {
 		return fault.New("engine.gibberish", nil, "variant", string(in.Variant), "why", "empty")
 	}
 	if in.Variant.OnCard() && !slices.Equal(tokens[:min(len(tokens), len(proveTokens))], proveTokens) {
-		return fault.New("engine.gibberish", nil, "variant", string(in.Variant), "why", "wrong")
+		return fault.New("engine.gibberish", fmt.Errorf("tokens %v, want %v\n%w", tokens, proveTokens, placement(srv.Log())), "variant", string(in.Variant), "why", "wrong")
 	}
 	return nil
 }
