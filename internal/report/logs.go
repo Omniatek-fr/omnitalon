@@ -113,6 +113,9 @@ func programLog(dir string, limit int64) string {
 			text = old + "\n" + text
 		}
 	}
+	if crash, _, err := ends(filepath.Join(dir, crashName), 0, 64<<10); err == nil && crash != "" { // no start has moved it since
+		text = "the program stopped on its own:\n" + crash + "\n\n" + text
+	}
 	return orNone(text, "empty")
 }
 

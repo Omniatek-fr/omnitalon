@@ -71,7 +71,6 @@ ggml said my private friend
 func TestLogIsMaskedAndBounded(t *testing.T) {
 	defer log.SetOutput(log.Writer())
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, crashName), "panic: invented\ngoroutine 1 [running]:\n")
 	LogTo(dir, "test", []string{"try", "--data", "/srv/zoe", "--json=/srv/zoe/x", "--model", "/srv/zoe/Letters.GGUF", "--need", "chat"}, false)
 	first := programLog(dir, 1<<20)
 	if !strings.Contains(first, "start of omnitalon test") || !strings.Contains(first, `"--need" "chat"`) || strings.Contains(first, "zoe") {
@@ -103,6 +102,9 @@ func TestCrashOfTheProgramBefore(t *testing.T) {
 	write(t, filepath.Join(dir, crashName), "panic: invented\ngoroutine 1 [running]:\n")
 	log.SetOutput(&file{path: filepath.Join(dir, logName)})
 	defer debug.SetCrashOutput(nil, debug.CrashOptions{}) // Windows does not delete an open file
+	if text := programLog(dir, 1<<20); !strings.Contains(text, "panic: invented") {
+		t.Errorf("before the next start: %s", text)
+	}
 	keepCrashes(filepath.Join(dir, crashName))
 	if text := programLog(dir, 1<<20); !strings.Contains(text, "panic: invented") {
 		t.Errorf("%s", text)

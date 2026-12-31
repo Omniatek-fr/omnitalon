@@ -81,7 +81,7 @@ func Build(ctx context.Context, s Source) string {
 		{"LAST TRIALS", maxTrials, otherTime, s.trials},
 		{"THIS PC", maxReadings, readingsTime, s.pc},
 		{"SETTINGS", maxSettings, otherTime, s.settings},
-		{"LOG OF THE PROGRAM", maxLog, otherTime, func(_ context.Context, n *notes) { n.add(programLog(s.Dir, maxLog)) }},
+		{"LOG OF THE PROGRAM", maxLog + 64<<10, otherTime, func(_ context.Context, n *notes) { n.add(programLog(s.Dir, maxLog)) }},
 		{"LOG OF THE ENGINE, LAST START OF A TRIAL", maxEngine, otherTime, func(_ context.Context, n *notes) {
 			n.add(engineLog(filepath.Join(s.Dir, "engine.log"), maxEngine, false))
 		}},
