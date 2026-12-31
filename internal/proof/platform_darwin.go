@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"golang.org/x/sys/unix"
 )
@@ -18,8 +19,7 @@ func cpuName() string {
 	if err != nil {
 		name = "processeur inconnu"
 	}
-	threads, _ := unix.SysctlUint32("hw.logicalcpu")
-	return fmt.Sprintf("%s, %d fils", name, threads)
+	return fmt.Sprintf("%s, %d fils", name, runtime.NumCPU())
 }
 
 // process is a child of this program: its number and its start time tell it from another one that reuses the number.

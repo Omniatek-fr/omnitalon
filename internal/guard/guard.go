@@ -29,7 +29,7 @@ const (
 )
 
 // Start returns once a guard watches. What it must guard starts with Join(group). end kills what is left in the group and
-// releases its number: until then, no other program can have it.
+// releases its number: until then, no other program can have it. A test binary that gets here must run Main in its TestMain.
 func Start() (group int, end func(), err error) {
 	if os.Getenv(guardEnv) != "" {
 		return 0, nil, errors.New("a guard cannot start another one") // a program that forgot Main would fork forever
@@ -58,9 +58,9 @@ func Start() (group int, end func(), err error) {
 	said := make([]byte, len(ready))
 	_, err = io.ReadFull(out, said)
 	late.Stop()
-	if err != nil || string(said) != ready {
+	if string(said) != ready {
 		cmd.Process.Kill()
-		return 0, nil, fmt.Errorf("the guard does not answer: %v, %w", cmd.Wait(), err)
+		return 0, nil, fmt.Errorf("the guard does not answer: %q, %v, %v", said, err, cmd.Wait())
 	}
 	group = cmd.Process.Pid
 	return group, func() {
