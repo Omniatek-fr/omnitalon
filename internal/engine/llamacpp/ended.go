@@ -1,4 +1,9 @@
 package llamacpp
 
-// Ended tells whether the server stopped, on its own or not.
-func (s *Server) Ended() bool { return !s.running() }
+// Ended tells how the server ended, "" while it runs: a system that lacks memory kills it, and its log says nothing.
+func (s *Server) Ended() string {
+	if s.running() {
+		return ""
+	}
+	return ending(s.cmd.ProcessState).Text
+}

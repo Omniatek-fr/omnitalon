@@ -32,12 +32,13 @@ func (f *Fault) Error() string {
 	return f.Code + ": " + f.Cause.Error()
 }
 
-// Line is the fault for the log of the program: its values, then its cause. The programs of the user are left out.
+// Line is the fault for the log of the program: its values, then its cause. The programs of the user are left out, and the
+// log of the engine when the cause holds it.
 func (f *Fault) Line() string {
 	var b strings.Builder
 	b.WriteString(f.Code)
 	for _, k := range slices.Sorted(maps.Keys(f.Params)) {
-		if k != "programs" {
+		if k != "programs" && (k != "log" || f.Cause == nil) {
 			fmt.Fprintf(&b, " %s=%v", k, f.Params[k])
 		}
 	}

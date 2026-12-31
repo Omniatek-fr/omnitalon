@@ -70,7 +70,7 @@ func opened(path, folder string) (*store.Store, error) {
 func (a *App) Report(ctx context.Context) (string, error) {
 	s := a.source()
 	s.Testing = a.testing()
-	s.Now = a.now(a.launcher.State())
+	s.Now = a.now(a.launcher.Look())
 	return a.build(ctx, s)
 }
 

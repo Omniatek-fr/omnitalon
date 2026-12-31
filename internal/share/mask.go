@@ -92,9 +92,12 @@ var (
 
 	anyHome = regexp.MustCompile(`(?i)([\\/](?:users|home)[\\/]+)[^\\/\r\n"<>|:*?]+`) // also another account, and "C:\Users\JOHNSM~1"
 	volume  = regexp.MustCompile(`/Volumes/[^\r\n"<>:]+`)                             // the name of a disk may hold spaces
-	// A path with spaces ends at its file extension; a folder alone ends at the first space. A Unix one is found only by the
-	// extensions of the files that the program names: any other word with a dot further on the line would be taken with it.
+	// A path with spaces ends at its quote, at the ":" of a system error or at its file extension; a folder alone ends at the first
+	// space. A Unix one is found only by the extensions of the files that the program names: any other word with a dot further on
+	// the line would be taken with it.
 	paths = []*regexp.Regexp{
+		regexp.MustCompile(`"((?:[A-Za-z]:[\\/]|\\\\|~?/)[^"<>\r\n]+)"`),
+		regexp.MustCompile(`\b(?i:open|create|mkdir|rmdir|l?stat|statfs|remove|unlink|unlinkat|rename|chmod|chdir|truncate|read|write|link|symlink|readlink|exec|CreateFile|GetFileAttributesEx|FindFirstFile|DeleteFile|RemoveDirectory) ((?:[A-Za-z]:[\\/]|\\\\|/)[^"<>|*?:\r\n]*): `),
 		regexp.MustCompile(`(?:^|[^\p{L}\p{N}])([A-Za-z]:[\\/][^"'<>|*?:\r\n]*?\.[A-Za-z0-9]{1,8})(?:$|[\s"'<>|*?,;:)\]])`),
 		regexp.MustCompile(`(?:^|[\s"'=(\[,;])(\\\\[^"'<>|*?:\\\r\n][^"'<>|*?:\r\n]*?\.[A-Za-z0-9]{1,8})(?:$|[\s"'<>|*?,;:)\]])`),
 		regexp.MustCompile(`(?:^|[\s"'=(\[,;])(/[A-Za-z0-9_.~-][^"'<>|*?:\r\n]*?\.(?:gguf|part|jinja|json|log|txt|so|dylib|exe|bin|py|db))(?:$|[\s"'<>|*?,;:)\]])`),
@@ -103,8 +106,9 @@ var (
 		regexp.MustCompile(`(?:^|[\s"'=(\[,;])(/[\p{L}\p{N}_.~-][^\s"'<>|*?:,;)\]]*)`),
 		regexp.MustCompile(`(?:^|[\s"'=(\[,;])(~/[^\s"'<>|*?]*)`),
 	}
-	// systemPath are the folders that every PC has, the routes of the local servers, and Users, whose names are already hidden.
-	systemPath = regexp.MustCompile(`^(?i:[a-z]:[\\/]+(?:windows|program|program files(?: \(x86\))?|programdata|users)(?:[\\/\s]|$))` +
+	// systemPath are the folders that every PC has, the routes of the local servers, and Users, whose names are already hidden. "D:\a\llama.cpp" is where llama.cpp was compiled: a crash names
+	// a source file there.
+	systemPath = regexp.MustCompile(`^(?i:[a-z]:[\\/]+(?:windows|program|program files(?: \(x86\))?|programdata|users|a[\\/]llama\.cpp)(?:[\\/\s]|$))` +
 		`|^/(?:usr|lib|lib64|opt|sys|proc|dev|etc|bin|sbin|tmp|private/tmp|private/etc|System|Library|home|Users|Applications/Omnitalon\.app|api|v1|health|props|completion)(?:/|$)`)
 
 	serialLine = regexp.MustCompile(`(?i)((?:serial(?:[ _-]?(?:number|num|no))?\b|\bS/N\b)[^:=\r\n]*[:=][ \t]*)\S[^\r\n]*`)

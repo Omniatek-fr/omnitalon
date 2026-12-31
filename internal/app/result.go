@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/Omniatek-fr/omnitalon/internal/api"
@@ -267,7 +266,8 @@ func (a *App) Share(ctx context.Context, id int64, kind, lang string) (text, url
 	}
 	run := a.runner.Run()
 	f.Need, f.Model, f.Variant = run.Need, run.Model, run.Variant
-	f.Log = lastLines(newest(a.logFile("engine"), a.logFile("launch")), 25)
+	file := newest(a.logFile("engine"), a.logFile("launch"))
+	f.Log = report.EngineTail(file, file == a.logFile("launch"), 25)
 	t := share.Problem(lang, f, mask)
 	return t.Text, t.URL, nil
 }
@@ -280,18 +280,6 @@ func newest(a, b string) string {
 		return b
 	}
 	return a
-}
-
-func lastLines(path string, n int) []string {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	if len(b) > 64<<10 {
-		b = b[len(b)-64<<10:]
-	}
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-	return lines[max(0, len(lines)-n):]
 }
 
 // UninstallPlan lists what the program created in its folder and elsewhere. The caller holds the lock.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -54,6 +55,7 @@ const (
 	maxTrials   = 220 << 10
 	maxSettings = 20 << 10
 	maxLog      = 220 << 10
+	maxCrash    = 60 << 10
 	maxEngine   = 150 << 10
 	maxLaunch   = 80 << 10
 	maxLine     = 2000 // characters
@@ -81,7 +83,7 @@ func Build(ctx context.Context, s Source) string {
 		{"LAST TRIALS", maxTrials, otherTime, s.trials},
 		{"THIS PC", maxReadings, readingsTime, s.pc},
 		{"SETTINGS", maxSettings, otherTime, s.settings},
-		{"LOG OF THE PROGRAM", maxLog + 64<<10, otherTime, func(_ context.Context, n *notes) { n.add(programLog(s.Dir, maxLog)) }},
+		{"LOG OF THE PROGRAM", maxLog + maxCrash + 1<<10, otherTime, func(_ context.Context, n *notes) { n.add(programLog(s.Dir, maxLog)) }},
 		{"LOG OF THE ENGINE, LAST START OF A TRIAL", maxEngine, otherTime, func(_ context.Context, n *notes) {
 			n.add(engineLog(filepath.Join(s.Dir, "engine.log"), maxEngine, false))
 		}},
@@ -185,6 +187,9 @@ func orNone(text, none string) string {
 	return text
 }
 
+// ours are the names that the program gives in its folder: the user may have chosen one that holds files of his own.
+var ours = regexp.MustCompile(`^(?:omnitalon|instance|engine\.log|launch\.log|crash\.log|models$|cache$)`)
+
 func (s Source) program(_ context.Context, n *notes) {
 	now := time.Now()
 	n.line("omnitalon %s, %s/%s, %s, %s", s.Version, runtime.GOOS, runtime.GOARCH, runtime.Version(), s.Engine)
@@ -202,10 +207,16 @@ func (s Source) program(_ context.Context, n *notes) {
 	if err != nil {
 		n.line("error: %v", err)
 	}
+	others := 0
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil {
+		if !ours.MatchString(e.Name()) {
+			others++
+		} else if info, err := e.Info(); err == nil {
 			n.line("  %s  %12d  %s", info.ModTime().UTC().Format("2006-01-02 15:04:05"), info.Size(), e.Name())
 		}
+	}
+	if others > 0 {
+		n.line("  %d other names", others)
 	}
 	engines, _ := os.ReadDir(filepath.Join(s.Dir, "omnitalon-engine"))
 	for _, e := range engines {

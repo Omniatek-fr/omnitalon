@@ -89,7 +89,7 @@ func withoutPaths(args []string) []string {
 	for i, a := range out {
 		name, value, joined := strings.Cut(a, "=")
 		switch {
-		case joined && strings.ContainsAny(value, `/\`) && slices.Contains(withPath, strings.TrimLeft(name, "-")):
+		case joined && value != "" && slices.Contains(withPath, strings.TrimLeft(name, "-")):
 			out[i] = name + "=(path)"
 		case i > 0 && slices.Contains(withPath, strings.TrimLeft(out[i-1], "-")):
 			out[i] = "(path)"
@@ -113,10 +113,16 @@ func programLog(dir string, limit int64) string {
 			text = old + "\n" + text
 		}
 	}
-	if crash, _, err := ends(filepath.Join(dir, crashName), 0, 64<<10); err == nil && crash != "" { // no start has moved it since
+	if crash, _, err := ends(filepath.Join(dir, crashName), 0, maxCrash); err == nil && crash != "" { // no start has moved it since
 		text = "the program stopped on its own:\n" + crash + "\n\n" + text
 	}
 	return orNone(text, "empty")
+}
+
+// EngineTail is the last n lines of a log of llama-server, for a text that will be public.
+func EngineTail(path string, used bool, n int) []string {
+	lines := strings.Split(strings.TrimSpace(engineLog(path, 64<<10, used)), "\n")
+	return lines[max(0, len(lines)-n):]
 }
 
 // engineLog is the start of a log of llama-server, where it says what it found and where it put the model, and its end. used
@@ -132,6 +138,9 @@ func engineLog(path string, limit int64, used bool) string {
 		lines, serving := withoutChats(head, false)
 		head = lines
 		tail, _ = withoutChats(tail, serving || tail != "")
+	}
+	if over := len(head) + len(tail) + 10 - int(limit); tail != "" && over > 0 { // the end matters more
+		_, tail, _ = strings.Cut(tail[min(over, len(tail)):], "\n")
 	}
 	if tail != "" {
 		head += "\n(...)\n" + tail
@@ -181,7 +190,9 @@ var (
 	// neverQuotes are the messages of llama-server b13368 that hold only numbers and names of its own, and those of the cards. Read
 	// in its sources: "got exception" quotes the request, "unparsed output" the answer, and the slots can write their tokens.
 	neverQuotes = regexp.MustCompile(`^(?:ggml|llama_|llm_|graph_|~llama|common_memory|common_fit|main:|error: |slot +(?:print_timing|release|launch_slot_|select): |srv +(?:update_slots|server_on_li|server_run_i|load_model|llama_server|init): )`)
-	aborted     = regexp.MustCompile(`^(?:\S+\.(?:c|cc|cpp|h|hpp|m|mm|cu|metal|comp):\d+: |ggml_|GGML_|error: |WARNING: |libc\+\+abi: |terminate called )`)
+	// aborted are the lines of a crash, that no time precedes: its place in the sources, and the calls that led there.
+	aborted = regexp.MustCompile(`^(?:\S*(?:ggml|llama)\S*\.(?:c|cc|cpp|h|hpp|m|mm|cu|metal|comp):\d+: |GGML_ASSERT|WARNING: Using native backtrace|libc\+\+abi: |terminate called |\d+ +\S+ +0x[0-9a-f]+ |\S+\(\S*\+0x[0-9a-f]+\) ?\[0x[0-9a-f]+\]$)`)
+	origin  = regexp.MustCompile(`^(?:(?:srv|slot|que|res|cmn) +)?[\w~]+(?:\(\))?:`)
 )
 
 // withoutChats keeps, once the server answers requests, the lines that cannot quote one. Of the others, only the origin stays.
@@ -203,8 +214,11 @@ func withoutChats(text string, answers bool) (string, bool) {
 		case neverQuotes.MatchString(m[2]):
 			out = append(out, line)
 		default:
-			origin, _, _ := strings.Cut(m[2], ":")
-			out = append(out, m[1]+origin+": (left out: it may quote a chat)")
+			from := origin.FindString(m[2])
+			if from != "" {
+				from += " "
+			}
+			out = append(out, m[1]+from+"(left out: it may quote a chat)")
 		}
 	}
 	return strings.Join(out, "\n"), answers

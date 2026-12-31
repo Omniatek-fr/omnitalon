@@ -43,10 +43,14 @@ func TestLogOfTheLaunchedModelQuotesNoChat(t *testing.T) {
 0.02.249.643 W srv    operator(): got exception: {"error":{"code":400,"message":"syntax error while parsing value; last read: '\"my private letter'"}}
 0.03.000.000 W common_chat_peg_parse: unparsed peg-native output: Dear private friend,
 ggml said my private friend
+error: my private error
+main.c:12: my private code
+0.03.050.000 W my private words
 0.03.100.000 W slot update_slots: id  0 | task 3 | old: ...  | my private diary
 0.04.000.000 E ggml_metal_synchronize: error: command buffer 0 failed with status 5
 0.04.000.001 E error: Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)
 /Users/runner/work/llama.cpp/ggml/src/ggml-metal/ggml-metal-context.m:273: failed
+0   libggml-base.0.dylib                0x0000000104f3c2a8 ggml_print_backtrace + 276
 `
 	dir := t.TempDir()
 	path := filepath.Join(dir, "launch.log")
@@ -57,11 +61,18 @@ ggml said my private friend
 		if strings.Contains(got, "private") {
 			t.Errorf("%s: a chat is quoted:\n%s", name, got)
 		}
-		for _, want := range []string{"223.01 tokens per second", "0.02.249.643 W srv    operator(): (left out", "status 5", "Insufficient Memory", "ggml-metal-context.m:273: failed"} {
+		for _, want := range []string{"223.01 tokens per second", "0.02.249.643 W srv    operator(): (left out", "status 5", "Insufficient Memory", "ggml-metal-context.m:273: failed", "ggml_print_backtrace + 276"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: no %q in\n%s", name, want, got)
 			}
 		}
+	}
+	if tail := strings.Join(EngineTail(path, true, 2), "\n"); !strings.HasSuffix(tail, "+ 276") || strings.Count(tail, "\n") != 1 {
+		t.Errorf("last lines: %s", tail)
+	}
+	write(t, long, strings.Repeat("0.03.050.000 W x\n", 2000)+"0.04.000.000 I srv  update_slots: the end\n") // what replaces a line may be longer
+	if got := engineLog(long, 3000, true); len(got) > 3000 || !strings.HasSuffix(got, "the end") {
+		t.Errorf("%d bytes, end %q", len(got), got[max(0, len(got)-60):])
 	}
 	if got := engineLog(path, 1<<20, false); got != text {
 		t.Errorf("the log of a trial is changed:\n%s", got)
@@ -71,7 +82,7 @@ ggml said my private friend
 func TestLogIsMaskedAndBounded(t *testing.T) {
 	defer log.SetOutput(log.Writer())
 	dir := t.TempDir()
-	LogTo(dir, "test", []string{"try", "--data", "/srv/zoe", "--json=/srv/zoe/x", "--model", "/srv/zoe/Letters.GGUF", "--need", "chat"}, false)
+	LogTo(dir, "test", []string{"try", "--data", "/srv/zoe", "--out=zoe", "--json=/srv/zoe/x", "--model", "/srv/zoe/Letters.GGUF", "--need", "chat"}, false)
 	first := programLog(dir, 1<<20)
 	if !strings.Contains(first, "start of omnitalon test") || !strings.Contains(first, `"--need" "chat"`) || strings.Contains(first, "zoe") {
 		t.Errorf("first line: %s", first)
@@ -132,18 +143,19 @@ func TestBuildEndsWhateverHappens(t *testing.T) {
 	for _, name := range []string{logName, oldName, "engine.log", "launch.log"} {
 		write(t, filepath.Join(dir, name), strings.Repeat("Zoé Lormont on SALON-ZL opened "+home+`\x.gguf`+"\x00\xff\n", 40_000))
 	}
+	write(t, filepath.Join(dir, "Letters to my lawyer.odt"), "")
 	invented := hardware.Machine{OS: "windows"}
 	text = Build(context.Background(), Source{Dir: dir, Version: "test", Invented: &invented, StoreErr: os.ErrInvalid,
 		Mask: share.Masker{Homes: []string{home}, Users: []string{"Zoé Lormont", "Zoé", "Lormont"}, Hosts: []string{"SALON-ZL"}}})
 	if len(text) > maxText+100 || len(text) < 200_000 {
 		t.Errorf("%d bytes", len(text))
 	}
-	for _, want := range []string{"[FR]", "[EN]", "omnitalon test, ", "error: the database cannot be read: invalid argument", `opened <home>\x.gguf`, "######## LOG OF THE LAUNCHED MODEL"} {
+	for _, want := range []string{"[FR]", "[EN]", "omnitalon test, ", "error: the database cannot be read: invalid argument", "  1 other names", `opened <home>\x.gguf`, "######## LOG OF THE LAUNCHED MODEL"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q", want)
 		}
 	}
-	for _, private := range []string{"Zoé", "Lormont", "SALON", "\x00"} {
+	for _, private := range []string{"Zoé", "Lormont", "SALON", "lawyer", "\x00"} {
 		if strings.Contains(text, private) {
 			t.Errorf("%q is in the report", private)
 		}

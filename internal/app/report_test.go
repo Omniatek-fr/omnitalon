@@ -16,6 +16,9 @@ import (
 
 // The command works on the folder of a program that runs a trial, on one that was never used, and on a damaged one.
 func TestReport(t *testing.T) {
+	temp := t.TempDir() // of this test alone, to see what is left in it
+	t.Setenv("TMPDIR", temp)
+	t.Setenv("TMP", temp)
 	dir := t.TempDir()
 	if text := Report(t.Context(), dir, "test"); !strings.Contains(text, "no trial was ever prepared") {
 		t.Errorf("a new folder:\n%s", text)
@@ -68,7 +71,7 @@ func TestReport(t *testing.T) {
 	if text := Report(t.Context(), broken, "test"); !strings.Contains(text, "error: the database cannot be read") || !strings.Contains(text, "what happened") {
 		t.Errorf("a damaged database:\n%s", text)
 	}
-	if left, _ := filepath.Glob(filepath.Join(os.TempDir(), "omnitalon-report-*")); len(left) > 0 {
+	if left, _ := filepath.Glob(filepath.Join(temp, "omnitalon-report-*")); len(left) > 0 {
 		t.Errorf("left behind: %v", left)
 	}
 }

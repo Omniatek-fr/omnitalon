@@ -292,8 +292,8 @@ func (s starter) Start(ctx context.Context, c measure.Config) (*measure.Server, 
 		return nil, fault.New("model.memory", nil, "layers", info.CardLayers, "of", info.TotalLayers)
 	}
 	stop := func() error {
-		if srv.Ended() { // its log goes with the next start
-			log.Printf("the engine stopped on its own, end of its log:\n%s", strings.Join(srv.LogTail(), "\n"))
+		if how := srv.Ended(); how != "" { // its log goes with the next start
+			log.Printf("the engine stopped on its own, %s, end of its log:\n%s", how, strings.Join(srv.LogTail(), "\n"))
 		}
 		return srv.Stop()
 	}
