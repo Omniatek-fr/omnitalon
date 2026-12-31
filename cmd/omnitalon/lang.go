@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"strings"
 	"sync"
 
@@ -8,7 +9,13 @@ import (
 )
 
 // texts are the sentences of the interface, in the language of the terminal.
-var texts = sync.OnceValue(func() *words.Words { return words.In(say("fr", "en")) })
+var texts = sync.OnceValue(func() *words.Words {
+	w := words.In(say("fr", "en"))
+	if runtime.GOOS == "darwin" {
+		w = w.OnMac()
+	}
+	return w
+})
 
 // say gives the text of the terminal in the language of the system. The interface has its own translations.
 func say(fr, en string) string {

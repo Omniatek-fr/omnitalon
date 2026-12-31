@@ -37,25 +37,27 @@ type want struct {
 }
 
 var wanted = map[platform][]want{
-	{"windows", CPU}:    {{"llama-b13368-bin-win-cpu-x64.zip", 27446602, "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f"}},
-	{"windows", Vulkan}: {{"llama-b13368-bin-win-vulkan-x64.zip", 30696248, "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07"}},
-	{"windows", CUDA12}: {
+	{"windows", "amd64", CPU}:    {{"llama-b13368-bin-win-cpu-x64.zip", 27446602, "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f"}},
+	{"windows", "amd64", Vulkan}: {{"llama-b13368-bin-win-vulkan-x64.zip", 30696248, "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07"}},
+	{"windows", "amd64", CUDA12}: {
 		{"llama-b13368-bin-win-cuda-12.4-x64.zip", 389543210, "3295675782a69300436556f588fc56c3bd09200c6c9a259aca1114c0bcd56654"},
 		{"cudart-llama-bin-win-cuda-12.4-x64.zip", 391443627, "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"}},
-	{"windows", CUDA13}: {
+	{"windows", "amd64", CUDA13}: {
 		{"llama-b13368-bin-win-cuda-13.5-x64.zip", 229711961, "587ec596e095bfdfa796197e47a8cd7116e580bf654d853f46fa5dd6e4efe70e"},
 		{"cudart-llama-bin-win-cuda-13.5-x64.zip", 426314199, "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"}},
-	{"linux", CPU}:    {{"llama-b13368-bin-ubuntu-x64.tar.gz", 24501903, "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83"}},
-	{"linux", Vulkan}: {{"llama-b13368-bin-ubuntu-vulkan-x64.tar.gz", 29003767, "cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5"}},
-	{"linux", CUDA12}: {
+	{"linux", "amd64", CPU}:    {{"llama-b13368-bin-ubuntu-x64.tar.gz", 24501903, "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83"}},
+	{"linux", "amd64", Vulkan}: {{"llama-b13368-bin-ubuntu-vulkan-x64.tar.gz", 29003767, "cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5"}},
+	{"linux", "amd64", CUDA12}: {
 		{"llama-b13368-bin-ubuntu-cuda-12.8-x64.tar.gz", 242645820, "ded84158a9ea5af84349398dee449a17ab266584a2aa77ddfd1cf8dd7729cf82"},
 		{"cudart-llama-b13368-bin-ubuntu-cuda-12.8-x64.tar.gz", 594379620, "c9bd3c9415eecbd5295e160845264d153e6715977be83b3469130d2900f5bc22"}},
+	{"darwin", "arm64", Metal}: {{"llama-b13368-bin-macos-arm64.tar.gz", 17629551, "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c"}},
+	{"darwin", "arm64", CPU}:   {{"llama-b13368-bin-macos-arm64.tar.gz", 17629551, "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c"}},
 }
 
 func TestArchivesPerVariant(t *testing.T) {
 	urls := map[string]bool{}
 	for key, list := range wanted {
-		got, err := archivesFor(key.goos, key.v)
+		got, err := archivesFor(key.goos, key.goarch, key.v)
 		if err != nil || len(got) != len(list) {
 			t.Fatalf("%v: %v %v", key, got, err)
 		}
@@ -64,7 +66,7 @@ func TestArchivesPerVariant(t *testing.T) {
 			if a.Name != w.name || a.Size != w.size || a.SHA256 != w.sha256 || a.URL != "https://github.com/ggml-org/llama.cpp/releases/download/b13368/"+w.name {
 				t.Errorf("%v[%d] = %+v", key, i, a)
 			}
-			if urls[a.URL] {
+			if urls[a.URL] && key.goos != "darwin" { // one archive computes both ways on a Mac
 				t.Errorf("%s is listed twice", a.URL)
 			}
 			urls[a.URL] = true
@@ -73,11 +75,11 @@ func TestArchivesPerVariant(t *testing.T) {
 	if len(archives) != len(wanted) {
 		t.Errorf("%d entries, %d expected", len(archives), len(wanted))
 	}
-	if _, err := archivesFor("linux", CUDA13); err == nil {
+	if _, err := archivesFor("linux", "amd64", CUDA13); err == nil {
 		t.Error("the release gives no Linux CUDA 13 build in the pinned list")
 	}
-	if _, err := archivesFor("windows", "metal"); err == nil {
-		t.Error("an unknown variant has no archive")
+	if _, err := archivesFor("windows", "amd64", Metal); err == nil {
+		t.Error("Metal is for Macs")
 	}
 	if got, err := Archives(CPU); runtime.GOARCH == "amd64" && (err != nil || len(got) != 1 || !strings.Contains(got[0].URL, Build)) {
 		t.Errorf("%+v %v", got, err)
@@ -111,6 +113,7 @@ func TestVariantsOrder(t *testing.T) {
 		{"Linux CUDA 13", machine("linux", "13.0", "nvidia"), []Variant{CUDA12, Vulkan, CPU}, map[Variant]string{CUDA13: SkipNoBuild}},
 		{"Linux CUDA 12", machine("linux", "12.8", "nvidia"), []Variant{CUDA12, Vulkan, CPU}, map[Variant]string{CUDA13: SkipOldCUDA}},
 		{"two cards", machine("windows", "13.1", "intel", "nvidia"), []Variant{CUDA13, CUDA12, Vulkan, CPU}, nil},
+		{"Mac", machine("darwin", "", "apple"), []Variant{Metal, CPU}, nil},
 	} {
 		order, skipped := Candidates(c.m)
 		if !slices.Equal(order, c.want) || !slices.Equal(Variants(c.m), c.want) {
@@ -126,6 +129,29 @@ func TestVariantsOrder(t *testing.T) {
 			if skipped[v] != why {
 				t.Errorf("%s: %s skipped for %q, want %q", c.name, v, skipped[v], why)
 			}
+		}
+	}
+}
+
+// Each reason of a Mac that no engine suits is said, and nothing on the others.
+func TestMacFault(t *testing.T) {
+	good := mac{apple: true, major: 13, minor: 3}
+	for _, c := range []struct {
+		m    mac
+		arch string
+		want string
+	}{
+		{good, "arm64", ""}, {mac{apple: true, major: 26}, "arm64", ""}, {mac{apple: true}, "arm64", ""},
+		{mac{apple: true, major: 13, minor: 2}, "arm64", "engine.macos"}, {mac{apple: true, major: 12, minor: 7}, "arm64", "engine.macos"},
+		{mac{major: 14}, "amd64", "engine.intel"}, {mac{apple: true, translated: true, major: 14}, "amd64", "engine.intel rosetta"},
+	} {
+		got := ""
+		if f := macFault(c.m, c.arch); f != nil {
+			why, _ := f.Params["why"].(string)
+			got = strings.TrimSpace(f.Code + " " + why)
+		}
+		if got != c.want {
+			t.Errorf("%+v: %q, want %q", c.m, got, c.want)
 		}
 	}
 }

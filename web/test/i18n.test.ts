@@ -42,10 +42,10 @@ const BUILT: Record<string, readonly string[]> = {
   "run.title.*": [...RUN, "failed"], "run.why.*": RUN, "phase.*": RUN.slice(0, 6), "live.*": ["", "load", "read", "think", "write"],
   "answer.*": ["faster", "fairer"], "answer.where.*": ["card", "spill", "ram"], "shell.*": ["powershell", "cmd", "bash"], "share.title.*": ["card", "problem"],
   "details.tab.*": ["models", "tuning", "families", "conditions"], "trial.state.*": ["done", "running", "paused", "abandoned", "failed"],
-  "variant.*": ["cuda13", "cuda12", "vulkan", "cpu"], "settings.lang.*": ["auto", "fr", "en"],
+  "variant.*": ["cuda13", "cuda12", "vulkan", "metal", "cpu"], "settings.lang.*": ["auto", "fr", "en"],
 };
 // what the engine, the bank or a newer program may name: any value
-const OPEN = ["fault.*", "out.*", "family.*", "help.*.t", "help.*.s", "help.*.m"];
+const OPEN = ["mac.*", "fault.*", "out.*", "family.*", "help.*.t", "help.*.s", "help.*.m"];
 
 test("no text is left unused", () => {
   const dir = (d: string): string => readdirSync(new URL(d, import.meta.url), { withFileTypes: true }).map((f) => (f.isDirectory() ? dir(`${d}${f.name}/`) : /\.tsx?$/.test(f.name) ? read(`${d}${f.name}`) : "")).join("\n");
@@ -56,6 +56,7 @@ test("no text is left unused", () => {
     for (const v of BUILT[k]) { assert.ok(k.replace("*", v) in texts.fr, `${k} has no text for "${v}"`); used.add(k.replace("*", v)); }
   }
   const unused = Object.keys(texts.fr).filter((k) => {
+    if (k.startsWith("mac.")) return !(k.slice(4) in texts.fr); // takes the place of another
     if (/^(fault|out|family|reason)\./.test(k) || used.has(k) || src.includes(`"${k.replace(/_(one|other)$/, "")}"`)) return false;
     return !(k.startsWith("help.") && src.includes(`"${k.split(".")[1]}"`));
   });
@@ -77,6 +78,15 @@ test("numbers and units follow the language", () => {
   assert.equal(flat(fr.score(0.85, 0.85)), "85 %");
   assert.equal(flat(fr.n("answer.out" as PluralKey, 0)), "0 modèle écarté");
   assert.equal(flat(en.n("answer.out" as PluralKey, 0)), "0 models set aside");
+});
+
+test("a Mac has its own words, and shares its memory", () => {
+  const fr = makeI18n("fr", texts.fr, true), en = makeI18n("en", texts.en, true);
+  assert.match(fr.t("pc.title.card", { x: 5 }), /dans la mémoire de ton Mac/);
+  assert.match(en.t("pc.present_other", { n: 2 }), /already on your Mac$/);
+  assert.match(fr.fault({ code: "engine.macos", params: { found: "12.7", need: "13.3" } }), /macOS 12\.7, .* macOS 13\.3/);
+  assert.match(en.fault({ code: "engine.intel", params: { why: "rosetta" } }), /made for Intel/);
+  for (const i of [fr, en]) for (const k of Object.keys(texts.fr)) if (!k.startsWith("mac.")) assert.doesNotMatch(i.t(k as "pc.card"), /\bPCs?\b/, k);
 });
 
 test("a code or a setting this version does not know still gives words", () => {

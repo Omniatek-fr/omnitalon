@@ -20,6 +20,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
 	"github.com/Omniatek-fr/omnitalon/internal/hardware"
 	"github.com/Omniatek-fr/omnitalon/internal/launch"
+	"github.com/Omniatek-fr/omnitalon/internal/measure"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
 	"github.com/Omniatek-fr/omnitalon/internal/store"
 	"github.com/Omniatek-fr/omnitalon/internal/trial"
@@ -451,5 +452,49 @@ func TestDemoFromNeedToAnswer(t *testing.T) {
 	must(d.Close())
 	if _, err := os.Stat(d.dir); err == nil {
 		t.Error("the folder of the demo is still there")
+	}
+}
+
+// On a Mac the layers and the experts must all be on the card: what stays out would be in the same memory.
+func TestOverflows(t *testing.T) {
+	list, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(experts bool) models.Offer {
+		return list[slices.IndexFunc(list, func(o models.Offer) bool { return o.Experts == experts })]
+	}
+	dense, experts := at(false), at(true)
+	for _, c := range []struct {
+		kind   string
+		o      models.Offer
+		layers int
+		placed float64 // share of the weights
+		want   bool
+	}{
+		{hardware.Dedicated, dense, 33, 1, false}, {hardware.Dedicated, dense, 20, 0.6, true}, {hardware.Dedicated, experts, 20, 0.6, false}, {hardware.Dedicated, experts, 33, 0.5, false},
+		{hardware.Unified, dense, 33, 1, false}, {hardware.Unified, dense, 20, 0.6, true}, {hardware.Unified, experts, 20, 0.6, true}, {hardware.Unified, experts, 33, 0.5, true}, {hardware.Unified, experts, 33, 0.97, false},
+		{hardware.Shared, dense, 20, 0.6, false},
+	} {
+		a := &App{offers: list, pc: hardware.Machine{Cards: []hardware.Card{{Kind: c.kind, TotalMiB: 8192}}}}
+		got := a.overflows(measure.Config{ModelID: c.o.ID}, llamacpp.Info{CardLayers: c.layers, TotalLayers: 33}, map[string]float64{"X0": c.placed * float64(c.o.WeightsMiB())})
+		if got != c.want {
+			t.Errorf("%s, %s, %d layers, %.0f %% of the weights: %v", c.kind, c.o.ID, c.layers, 100*c.placed, got)
+		}
+	}
+}
+
+// The estimate of a Mac stays under what its chip did in the published table (7B Q4_0, 3.56 GiB).
+func TestApplePace(t *testing.T) {
+	seven := models.Offer{Files: []models.File{{Size: 3822520893, Role: "weights"}}}
+	for _, c := range []struct {
+		chip        string
+		cores       int
+		write, read float64 // published
+	}{{"Apple M1", 4, 14.15, 117.96}, {"Apple M3 Max", 10, 56.58, 567.59}, {"Apple M4 Max", 12, 83.06, 885.68}, {"Apple M2 Ultra", 16, 88.64, 1013.81}, {"Apple M9 Extreme", 20, 60, 600}} {
+		m := hardware.Machine{CPU: c.chip, FastCores: c.cores, Cards: []hardware.Card{{Kind: hardware.Unified, TotalMiB: 10922}}}
+		if p := paceOf(seven, "card", m); p.write > c.write || p.read > c.read || p.write < 5 {
+			t.Errorf("%s: %+v", c.chip, p)
+		}
 	}
 }

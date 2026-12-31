@@ -42,7 +42,7 @@ const (
 type Config struct {
 	ModelID  string         `json:"model_id"`
 	Files    []string       `json:"files"`   // paths on this PC, first part first
-	Variant  string         `json:"variant"` // "cuda13" | "cuda12" | "vulkan" | "cpu"
+	Variant  string         `json:"variant"` // "cuda13" | "cuda12" | "vulkan" | "metal" | "cpu"
 	Ctx      int            `json:"ctx"`
 	Think    bool           `json:"think"`
 	Sampling map[string]any `json:"sampling"`

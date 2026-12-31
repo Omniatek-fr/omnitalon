@@ -1106,7 +1106,7 @@ func (s *study) control(row *store.Config) (t Task, wait, refused bool) {
 func (s *study) facts(w *model) choice.Facts {
 	offer, file := w.cand.Offer, s.Files[w.cand.ModelID]
 	f := choice.Facts{Read: s.exchange().Read, SizeMiB: offer.WeightsMiB(), Blocks: file.Blocks, MTP: file.MTP, Card: w.body.Variant != cpu,
-		Spills: where(offer, w.row) == "spill", FreeMiB: -1, Threads: s.Machine.Threads,
+		Spills: where(offer, w.row) == "spill", FreeMiB: -1, Threads: s.Machine.Threads, FastCores: s.Machine.FastCores,
 		KeepCache: s.express() || slices.Contains(w.body.Settings, choice.CacheQ8)}
 	if l := w.row.Loaded; f.Blocks == 0 && l != nil {
 		f.Blocks = max(0, l.TotalLayers-1) // the output counts as a layer
@@ -1114,7 +1114,7 @@ func (s *study) facts(w *model) choice.Facts {
 	cuda := strings.HasPrefix(w.body.Variant, "cuda")
 	var cards []hardware.Card
 	for _, c := range s.Machine.Cards {
-		if c.Kind == hardware.Dedicated && (!cuda || c.Vendor == "nvidia") {
+		if c.Usable() && (!cuda || c.Vendor == "nvidia") {
 			cards = append(cards, c)
 		}
 	}
@@ -1133,7 +1133,8 @@ func (s *study) facts(w *model) choice.Facts {
 	return f
 }
 
-// where tells what computes: "card", "spill" when a part of the weights is in the memory of the PC, or "ram".
+// where tells what computes: "card", "spill" when a part of the weights is in the memory of the PC, or "ram". Nothing spills
+// on a Mac: such a start is refused.
 func where(o models.Offer, row *store.Config) string {
 	if row.Body.Variant == cpu {
 		return "ram"

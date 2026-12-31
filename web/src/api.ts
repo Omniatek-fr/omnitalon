@@ -3,12 +3,12 @@
 export type Fault = { code: string; params?: Record<string, unknown> };
 
 export type Card = {
-  id: string; name: string; vendor: string; kind: "dedicated" | "shared"; source: string;
+  id: string; name: string; vendor: string; kind: "dedicated" | "shared" | "unified"; source: string;
   total_mib: number; free_mib: number; util_pct: number; temp_c: number;
 };
 export type Program = { name: string; used_mib: number };
 export type Machine = {
-  os: string; os_version: string; cpu: string; threads: number;
+  os: string; os_version: string; cpu: string; threads: number; fast_cores?: number;
   ram_total_mib: number; ram_free_mib: number; disk_free_mib: number;
   cards: Card[] | null; cards_unread?: boolean; programs: Program[] | null; driver: string; cuda: string; monitored: boolean;
 };

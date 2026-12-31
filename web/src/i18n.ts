@@ -15,8 +15,9 @@ export function pickLang(setting: string, browser: readonly string[]): Lang {
   return first === "fr" ? "fr" : "en";
 }
 
-/** Texts and formats of a language. Numbers and units come from Intl; sentences from the JSON file. */
-export function makeI18n(lang: Lang, texts: Record<string, string>) {
+/** Texts and formats of a language. Numbers and units come from Intl; sentences from the JSON file. On a Mac, the sentence
+ *  "mac.<key>" takes the place of <key> when there is one, and the others say Mac for PC. */
+export function makeI18n(lang: Lang, texts: Record<string, string>, mac = false) {
   const locale = lang === "fr" ? "fr-FR" : "en-US";
   const plural = new Intl.PluralRules(locale);
   const cache = new Map<string, Intl.NumberFormat>();
@@ -31,7 +32,8 @@ export function makeI18n(lang: Lang, texts: Record<string, string>) {
   const fill = (s: string, p?: Params) => s.replace(/\{(\w+)\}/g, (m, k: string) => (p && k in p ? (typeof p[k] === "number" ? num(p[k]) : String(p[k])) : m));
 
   const has = (k: string): k is Key => k in texts;
-  const t = (k: Key, p?: Params) => fill(texts[k] ?? k, p);
+  const text = (k: string) => (mac ? texts[`mac.${k}`] ?? texts[k]?.replace(/\bPC(s?)\b/g, "Mac$1") : texts[k]);
+  const t = (k: Key, p?: Params) => fill(text(k) ?? k, p);
   const n = (k: PluralKey, count: number, p?: Params) => t(`${k}_${plural.select(count) === "one" ? "one" : "other"}` as Key, { n: count, ...p });
 
   /** 1 h 5 min, 25 min, 9.4 s. From ten minutes up, to the nearest five: an estimate is not a stopwatch. */

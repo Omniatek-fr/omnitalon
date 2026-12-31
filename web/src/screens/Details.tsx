@@ -108,7 +108,7 @@ function Conditions({ a, command }: { a: Answer; command: string[] }) {
   const { i18n: { t, has, num, size, settings } } = useApp();
   const w = a.winner, m = a.machine;
   const rows: [string, ReactNode][] = [
-    [t("details.cond.pc"), [m.os_version || m.os, m.cpu, ...(m.cards ?? []).map((c) => `${c.name} ${c.total_mib > 0 ? size(c.total_mib) : ""}`), m.ram_total_mib > 0 && `${t("pc.ram")} ${size(m.ram_total_mib)}`].filter(Boolean).join(", ")],
+    [t("details.cond.pc"), [m.os_version || m.os, m.cpu, ...(m.cards ?? []).filter((c) => c.kind !== "unified").map((c) => `${c.name} ${c.total_mib > 0 ? size(c.total_mib) : ""}`), m.ram_total_mib > 0 && `${t("pc.ram")} ${size(m.ram_total_mib)}`].filter(Boolean).join(", ")],
     [t("details.cond.engine"), a.engine],
     [t("details.cond.variant"), has(`variant.${w.variant}`) ? t(`variant.${w.variant}` as Key) : w.variant],
     [t("details.cond.file"), <>{w.name} {w.quant} <Help id="quant" /></>],

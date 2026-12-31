@@ -48,7 +48,7 @@ The page that the program serves holds these parts, and shows their texts at `/t
 
 | Component | Version | Use | License |
 |---|---|---|---|
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13368 | inference engine, in the builds processor, Vulkan, CUDA 12 (Windows and Linux) and CUDA 13 (Windows) | [MIT](https://github.com/ggml-org/llama.cpp/blob/b13368/LICENSE) |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13368 | inference engine, in the builds processor, Vulkan, CUDA 12 (Windows and Linux), CUDA 13 (Windows) and Metal (macOS) | [MIT](https://github.com/ggml-org/llama.cpp/blob/b13368/LICENSE) |
 | NVIDIA CUDA runtime libraries (`cudart`, `cublas`, `cublasLt`), from the `cudart-llama` archives of the llama.cpp release b13368 | 12.4 and 13.5 on Windows, 12.8 on Linux | CUDA builds only: the PC downloads them and places them next to the engine | NVIDIA CUDA Toolkit license, not included in this program or its archives |
 | Microsoft Visual C++ runtime: `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, from the [msvc-runtime](https://pypi.org/project/msvc-runtime/) wheel 14.51.36231 | 14.51.36231 | Windows only, and only when the PC lacks version 14.40 or later of them: the PC downloads them and places them next to `llama-server.exe` | Microsoft property, not included in this program or its archives; the PC checks their digests and their Microsoft signature |
 

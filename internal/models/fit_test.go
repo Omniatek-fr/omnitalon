@@ -30,6 +30,12 @@ func machine(cardMiB, freeMiB, ramMiB int) hardware.Machine {
 	return m
 }
 
+// mac: a Mac with ramMiB of memory, of which its card may take limitMiB.
+func mac(limitMiB, ramMiB, freeMiB int) hardware.Machine {
+	return hardware.Machine{OS: "darwin", RAMTotalMiB: ramMiB, RAMFreeMiB: freeMiB, DiskFreeMiB: 1 << 22, Monitored: true,
+		Cards: []hardware.Card{{Name: "Apple M2", Kind: hardware.Unified, TotalMiB: limitMiB, FreeMiB: min(limitMiB, freeMiB)}}}
+}
+
 func TestFits(t *testing.T) {
 	nine := offerByID(t, "qwen3.5-9b/q4_k_m") // dense, 5.7 GB
 	q4 := offerByID(t, "qwen4-35b-a3b/ud-iq2_s")
@@ -56,6 +62,12 @@ func TestFits(t *testing.T) {
 		{"experts, card too small for the rest", machine(2048, 2048, 65536), q4, 8192, 0, "no"},
 		{"experts without a card", machine(0, 0, 32768), q4, 8192, 0, "ram"},
 		{"experts on a big card", machine(24576, 24000, 8192), q4, 8192, 0, "card"},
+		// A Mac: nothing spills, and the free memory counts once.
+		{"Mac, dense", mac(10922, 16384, 11000), nine, 8192, 1024, "card"},
+		{"Mac, memory taken by the open programs", mac(10922, 16384, 7000), nine, 8192, 1024, "no"},
+		{"Mac, experts bigger than the limit", mac(10922, 16384, 15000), q4big, 8192, 1024, "no"},
+		{"Mac, experts inside the limit", mac(24576, 36864, 30000), q4big, 8192, 1024, "card"},
+		{"Mac, free memory unknown", mac(10922, 16384, -1), nine, 8192, 1024, "card"},
 		// Unreadable values are -1: the free memory of the card is its total less 1 GiB, memory unknown is none.
 		{"card free unknown", machine(8192, -1, 16384), nine, 8192, 0, "card"},
 		{"card free unknown, tight", machine(6144, -1, 16384), nine, 8192, 0, "no"},

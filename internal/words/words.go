@@ -20,6 +20,7 @@ type Params map[string]any
 // Words are the sentences of a language.
 type Words struct {
 	french bool
+	mac    bool // the sentences "mac.<key>" take the place of the others, and PC becomes Mac
 	texts  map[string]string
 }
 
@@ -35,6 +36,11 @@ func In(lang string) *Words {
 	return w
 }
 
+// OnMac gives the same words for a Mac.
+func (w *Words) OnMac() *Words { return &Words{french: w.french, mac: true, texts: w.texts} }
+
+var pc = regexp.MustCompile(`\bPC(s?)\b`)
+
 var hole = regexp.MustCompile(`\{\w+\}`)
 
 // T writes the sentence of a key. A value that is missing leaves its name between braces.
@@ -42,6 +48,11 @@ func (w *Words) T(key string, p Params) string {
 	text, ok := w.texts[key]
 	if !ok {
 		return key
+	}
+	if own, ok := w.texts["mac."+key]; w.mac && ok {
+		text = own
+	} else if w.mac {
+		text = pc.ReplaceAllString(text, "Mac$1")
 	}
 	text = hole.ReplaceAllStringFunc(text, func(name string) string {
 		switch v := p[name[1:len(name)-1]].(type) {

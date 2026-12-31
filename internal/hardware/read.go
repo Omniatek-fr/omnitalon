@@ -23,7 +23,7 @@ func Read(ctx context.Context, dir string) Machine { return Diagnose(ctx, dir, s
 // Diagnose is Read, and gives each raw reading to out. It keeps back the names of the programs it does not know.
 func Diagnose(ctx context.Context, dir string, out func(source, text string, err error)) Machine {
 	m := read(ctx, true, out)
-	m.OSVersion, m.CPU, m.DiskFreeMiB = osVersion(), cpuName(), -1
+	m.OSVersion, m.CPU, m.FastCores, m.DiskFreeMiB = osVersion(), cpuName(), fastCores(), -1
 	folder := existing(dir)
 	free, err := diskFree(folder)
 	if err == nil {
@@ -78,7 +78,7 @@ func read(ctx context.Context, all bool, t trace) Machine {
 	m.Programs = programs(procs)
 	m.Monitored = true
 	for _, c := range m.Cards {
-		if c.Kind == Dedicated && c.FreeMiB < 0 {
+		if c.Usable() && c.FreeMiB < 0 {
 			m.Monitored = false
 		}
 	}
@@ -120,15 +120,20 @@ func Busy(m Machine) []fault.Fault {
 		server = server || isServer(p.Name) && p.UsedMiB >= busyServerMiB
 	}
 	busy := func(c Card) {
-		out = append(out, *fault.New("card.busy", nil, "card", c.Name, "used_mib", used(c), "util_pct", c.UtilPct, "programs", names))
+		held, _ := m.Held(c)
+		out = append(out, *fault.New("card.busy", nil, "card", c.Name, "used_mib", held, "util_pct", c.UtilPct, "programs", names))
 	}
 	seen := false
 	for _, c := range m.Cards {
+		most := max(busyMinMiB, c.TotalMiB/4)
+		if c.Kind == Unified {
+			most = c.TotalMiB / 2 // macOS and the open programs always hold a part of it
+		}
 		switch {
-		case c.Kind != Dedicated:
+		case !c.Usable():
 		case c.FreeMiB < 0:
 			out = append(out, *fault.New("card.unmonitored", nil, "card", c.Name))
-		case used(c) > max(busyMinMiB, c.TotalMiB/4) || c.UtilPct >= busyUtilPct:
+		case used(c) > most || c.UtilPct >= busyUtilPct:
 			busy(c)
 			seen = true
 		}
@@ -188,8 +193,8 @@ func minus(total, used uint64) int {
 	return int((total - used) >> 20)
 }
 
-// RAMFreeMiB is the free memory of the PC now, -1 when it cannot be read. It is one call of the system: it may be asked every
-// second.
+// RAMFreeMiB is the free memory of the PC now, -1 when it cannot be read. It is one call of the system, or one short
+// command on a Mac: it may be asked every second.
 func RAMFreeMiB() int {
 	_, free, err := ram()
 	if err != nil {

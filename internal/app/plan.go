@@ -145,8 +145,10 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 		x := planned(f.Offer, fit, true)
 		if fit.Code == "no" { // shown, so that the user finds it again, and never started
 			x.Removed, x.Fit = true, "spill"
-			if room.Best() == nil {
+			if card := room.Best(); card == nil {
 				x.Fit = "ram"
+			} else if card.Kind == hardware.Unified {
+				x.Fit = "card"
 			}
 		}
 		p.Models = append(p.Models, x)
@@ -182,8 +184,10 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 
 	p.Formulas = estimates(need, p.Ctx, picks, p.Models, m)
 	problem := func(code string, kv ...any) { p.Problems = append(p.Problems, *fault.New(code, nil, kv...)) }
-	if f := engine.CheckGlibc(engine.CPU); f != nil {
-		p.Problems = append(p.Problems, *f)
+	for _, f := range []*fault.Fault{engine.CheckGlibc(engine.CPU), engine.CheckMac()} {
+		if f != nil {
+			p.Problems = append(p.Problems, *f)
+		}
 	}
 	kept := slices.ContainsFunc(p.Models, func(x api.Planned) bool { return !x.Removed })
 	switch {
@@ -234,6 +238,9 @@ func freed(m hardware.Machine) hardware.Machine {
 	m.Cards = slices.Clone(m.Cards)
 	for i := range m.Cards {
 		m.Cards[i].FreeMiB = -1 // the package models then counts the total, less what a desktop takes
+		if m.Cards[i].Kind == hardware.Unified {
+			m.RAMFreeMiB = -1 // the same memory
+		}
 	}
 	return m
 }
@@ -245,7 +252,8 @@ func held(f *fault.Fault, m hardware.Machine, ctx, keepMiB int) {
 	for _, p := range m.Programs {
 		names = append(names, p.Name)
 	}
-	f.Params["card"], f.Params["used_mib"], f.Params["total_mib"], f.Params["programs"] = c.Name, c.TotalMiB-c.FreeMiB, c.TotalMiB, names[:min(len(names), 3)]
+	used, total := m.Held(*c)
+	f.Params["card"], f.Params["used_mib"], f.Params["total_mib"], f.Params["programs"] = c.Name, used, total, names[:min(len(names), 3)]
 	f.Params["fits_mib"], _ = models.FitsMiB(freed(m), ctx, keepMiB)
 }
 
@@ -453,9 +461,37 @@ func (a *App) change(ctx context.Context, c changes, id string, keep bool) (api.
 // pace is what a model should do on this PC, before anything is measured.
 type pace struct{ load, read, write float64 } // seconds, tokens per second
 
+// appleBandwidth gives the published bandwidth of the memory of each Apple chip, in GB/s: apple.com, and the table of
+// https://github.com/ggml-org/llama.cpp/discussions/4167. A chip sold with two bandwidths has the lower one.
+var appleBandwidth = map[string]float64{
+	"M1": 68, "M1 Pro": 200, "M1 Max": 400, "M1 Ultra": 800,
+	"M2": 100, "M2 Pro": 200, "M2 Max": 400, "M2 Ultra": 800,
+	"M3": 100, "M3 Pro": 150, "M3 Max": 300, "M3 Ultra": 800,
+	"M4": 120, "M4 Pro": 273, "M4 Max": 410,
+	"M5": 153, "M5 Pro": 307, "M5 Max": 460, "M5 Ultra": 1228,
+	"M6": 153,
+}
+
+// applePace gives what a Mac really draws from its memory to write, in GiB/s, and the tokens it reads for one written. In the
+// table above, a 7B Q4_0 (3.56 GiB) is written at about half of the bandwidth or more, except by the Ultra chips, which begin at
+// 267 GiB/s. The chips read 6.5 tokens for one written at the least.
+func applePace(m hardware.Machine) (bandwidth, reading float64) {
+	name := strings.TrimPrefix(m.CPU, "Apple ")
+	published, known := appleBandwidth[name]
+	switch {
+	case !known:
+		published = 60 // under every chip of the table: too long an estimate is better than too short a one
+	case m.FastCores >= 12 && name == "M3 Max": // the whole chip, with its 12 performance cores, has the higher one
+		published = 400
+	case m.FastCores >= 12 && name == "M4 Max":
+		published = 546
+	}
+	return min(published/2, 260), 6.5
+}
+
 // paceOf divides the bandwidth of the memory by what the model reads for each word. The bandwidths are those of common PCs: an
 // estimate, replaced by the measures as soon as the trial has some.
-func paceOf(o models.Offer, fit string) pace {
+func paceOf(o models.Offer, fit string, m hardware.Machine) pace {
 	gib := math.Max(float64(o.WeightsMiB())/1024, 0.1)
 	active := gib
 	if o.Experts {
@@ -467,6 +503,10 @@ func paceOf(o models.Offer, fit string) pace {
 		bandwidth, reading = 45, 12
 	case "ram":
 		bandwidth, reading = 25, 5
+	case "card":
+		if c := m.Best(); c != nil && c.Kind == hardware.Unified {
+			bandwidth, reading = applePace(m)
+		}
 	}
 	write := min(bandwidth/active, 150)
 	return pace{load: load, read: write * reading, write: write}
@@ -495,12 +535,12 @@ func estimates(need api.Need, ctx int, picks []models.Choice, shown []api.Planne
 		if formula == need.Formula { // what the user kept
 			for _, x := range shown {
 				if !x.Removed && !x.Spare {
-					rs = append(rs, runner{paceOf(x.Offer, x.Fit), x.Offer.Thinking == "always", x.Offer.Thinking == "switchable"})
+					rs = append(rs, runner{paceOf(x.Offer, x.Fit, m), x.Offer.Thinking == "always", x.Offer.Thinking == "switchable"})
 				}
 			}
 		} else {
 			for _, x := range picks[:min(len(picks), most[formula])] {
-				rs = append(rs, runner{paceOf(x.Offer, x.Fit.Code), x.Offer.Thinking == "always", x.Offer.Thinking == "switchable"})
+				rs = append(rs, runner{paceOf(x.Offer, x.Fit.Code, m), x.Offer.Thinking == "always", x.Offer.Thinking == "switchable"})
 			}
 		}
 		if len(rs) == 0 {

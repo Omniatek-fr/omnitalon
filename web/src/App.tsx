@@ -23,7 +23,8 @@ export default function App() {
   const [pc, setPC] = useState<PC | null>(null);
   const known = useRef(new Map<string, string>());
   const lang = pickLang(settings?.lang ?? "", navigator.languages);
-  const i18n = useMemo(() => makeI18n(lang, lang === "fr" ? fr : en), [lang]);
+  const mac = pc ? pc.machine.os === "darwin" : /Macintosh/.test(navigator.userAgent); // the browser is on the same machine
+  const i18n = useMemo(() => makeI18n(lang, lang === "fr" ? fr : en, mac), [lang, mac]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const saveSettings = useCallback(async (s: SettingsT) => { setSettings((await api.setSettings(s)) ?? s); }, []);

@@ -159,6 +159,7 @@ const (
 	CodeStart     = "engine.start"
 	CodeGlibc     = "engine.glibc"     // the system library is too old for this build
 	CodeVCRuntime = "engine.vcruntime" // Windows lacks the Visual C++ runtime
+	CodeMacOS     = "engine.macos"     // macOS is too old for this build
 )
 
 // StartError means that the server did not start. Reason says why, in English, for the log; Code is the fault code the
@@ -188,6 +189,9 @@ func classify(exit *exitError, lines []string) string {
 	for _, l := range lines {
 		if strings.Contains(l, "GLIBC_") && strings.Contains(l, "not found") {
 			return CodeGlibc
+		}
+		if strings.Contains(l, "which is newer than running OS") { // the loader of macOS
+			return CodeMacOS
 		}
 	}
 	return CodeStart
