@@ -38,8 +38,8 @@ var (
 	qwen4XL = []string{"ud-q4_k_xl", "ud-iq4_xs", "ud-iq2_s"}
 )
 
-// tiers is the order of preference by tier of PC and need. A tier is the smallest card of its row (on a Mac, what the card may take of the memory); "cpu" is a PC
-// without a card, or with a card under 4 GB or an integrated one.
+// tiers is the order of preference by tier of PC and need. A tier is the smallest card of its row (on a Mac, what the card
+// may take of the memory); "cpu" is a PC without a card, or with a card under 4 GB or an integrated one.
 var tiers = map[string]map[string][]pref{
 	"cpu": {
 		"chat":      {{"gemma4-e4b", nil}, {"lfm3-1.7b", q4}},

@@ -226,8 +226,9 @@ func ramMiB(m hardware.Machine) int {
 
 // Fits says where a model runs: the weights times 1.1 plus the cache at ctx, against the card less keepVRAMMiB.
 // A dense model that does not fit the card is refused; a model with experts may overflow into memory, keeping
-// min(4 GiB, 25 %) of it free, except on a Mac: what overflows would stay in the same memory. Without a usable card everything is in memory. A part of the list read from the disk
-// (role disk_table) counts for the disk only. A file to download must also leave DiskReserveMiB free.
+// min(4 GiB, 25 %) of it free, except on a Mac: what overflows would stay in the same memory. Without a usable card
+// everything is in memory. A part of the list read from the disk (role disk_table) counts for the disk only. A file to
+// download must also leave DiskReserveMiB free.
 func Fits(m hardware.Machine, o Offer, ctx, keepVRAMMiB int) Fit {
 	shape, nonExpert := shapeFor(o)
 	var bytes int64

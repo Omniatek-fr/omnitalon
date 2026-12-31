@@ -45,9 +45,10 @@ func sysctl(name string) int {
 }
 
 // AppleChip tells an Apple chip from an Intel one, and whether Rosetta translates this program: it was then built for Intel.
+// A program built for Apple chips runs on nothing else.
 func AppleChip() (apple, translated bool) {
 	translated = sysctl("sysctl.proc_translated") == 1
-	return translated || sysctl("hw.optional.arm64") == 1, translated
+	return translated || runtime.GOARCH == "arm64", translated
 }
 
 func systemCards(_ []Card, _ []process, ramFreeMiB int, all bool, t trace) ([]Card, []process, error) {
