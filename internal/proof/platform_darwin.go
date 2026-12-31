@@ -7,6 +7,8 @@ import (
 	"runtime"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Omniatek-fr/omnitalon/internal/engine"
 )
 
 func systemName() string {
@@ -57,5 +59,10 @@ func userFolders(home string) []rootSpec {
 	return out
 }
 
-// engineUnsupported: the application asks for the same version of macOS as the pinned llama.cpp.
-func engineUnsupported() string { return "" }
+// engineUnsupported explains why the pinned llama.cpp cannot run on this Mac.
+func engineUnsupported() string {
+	if f := engine.CheckMac(); f != nil {
+		return f.Error()
+	}
+	return ""
+}

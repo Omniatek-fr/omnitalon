@@ -53,6 +53,10 @@ codesign --verify --strict --verbose=2 "$app"
 step "diag"
 "$omnitalon" diag
 
+step "report"
+"$omnitalon" report --out "$work/report.txt"
+cat "$work/report.txt"
+
 step "interface"
 "$omnitalon" --no-browser >"$work/interface.txt" 2>&1 &
 pid=$!

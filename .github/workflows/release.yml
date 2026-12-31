@@ -41,12 +41,11 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The Mac section gives a full address: "latest" never leads to a pre-release.
-      - name: The READMEs give the archive of this version
+      - name: The README gives the archive of this version, in both languages
         if: github.ref_type == 'tag'
         run: |
-          for f in README.md README.fr.md; do
-            grep -F "/releases/download/v$VERSION/omnitalon-$VERSION-macos-arm64.tar.gz" "$f" || { echo "$f gives another version" >&2; exit 1; }
-          done
+          n=$(grep -cF "/releases/download/v$VERSION/omnitalon-$VERSION-macos-arm64.tar.gz" README.md) || true
+          [ "$n" = 2 ] || { echo "README.md gives another version" >&2; exit 1; }
         env:
           VERSION: ${{ steps.version.outputs.version }}
 

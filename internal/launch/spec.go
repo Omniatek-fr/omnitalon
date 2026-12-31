@@ -99,6 +99,9 @@ func envFor(goos, bin string) []string {
 	if goos == "linux" && isHost("linux") {
 		return llamacpp.Env(bin)
 	}
+	if goos == "darwin" {
+		return nil
+	}
 	return []string{"CUDA_DEVICE_ORDER=PCI_BUS_ID"}
 }
 

@@ -1,6 +1,6 @@
 # Contributing
 
-The most useful help now: run a trial on your PC and send the text of *Share my results* or *Report a problem*. AMD and Intel cards, and Macs, come first.
+The most useful help now: run a trial on your PC and send the text of *Share my results* or of the *Diagnostic file*. AMD and Intel cards, and Macs, come first.
 
 ## Code
 
