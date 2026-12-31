@@ -139,6 +139,10 @@ func TestFailureCodes(t *testing.T) {
 		t.Errorf("old glibc: %s", got)
 	}
 	libstdcpp := []string{"/lib/libstdc++.so.6: version `GLIBCXX_3.4.30' not found"}
+	dyld := []string{"  Referenced from: <7A6A308B> libllama-server-impl.dylib (built for macOS 13.3 which is newer than running OS)"}
+	if got := classify(&exitError{Code: -1}, dyld); got != CodeMacOS {
+		t.Fatal(got)
+	}
 	if got := classify(&exitError{Code: 1}, libstdcpp); got != CodeStart {
 		t.Errorf("old libstdc++ is a plain start failure: %s", got)
 	}

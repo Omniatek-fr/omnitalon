@@ -29,6 +29,7 @@ type Facts struct {
 	FreeMiB   int   // on the cards before the start, after the reserve; -1 unknown
 	OneCard   []int // cards that can hold the whole model alone, when the PC has several
 	Threads   int
+	FastCores int  // performance cores of an Apple chip: the engine takes them all by itself; 0 elsewhere
 	KeepCache bool // the cache must not be compressed: it is already, or the quality cannot be measured again
 }
 
@@ -64,9 +65,13 @@ func Round1(f Facts) []Setting {
 		add("experts/all", "-cmoe")
 	}
 	if (!f.Card || f.Spills) && f.Threads > 1 {
-		half, all := strconv.Itoa(f.Threads/2), strconv.Itoa(f.Threads)
-		add("threads/"+half, "-t", half)
-		add("threads/"+all, "-t", all)
+		counts := []int{f.Threads / 2, f.Threads}
+		if f.FastCores > 0 {
+			counts = slices.DeleteFunc(counts[1:], func(n int) bool { return n == f.FastCores })
+		}
+		for _, n := range counts {
+			add("threads/"+strconv.Itoa(n), "-t", strconv.Itoa(n))
+		}
 	}
 	return out
 }

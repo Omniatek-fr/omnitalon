@@ -100,6 +100,8 @@ func cpuName() string {
 	return os.Getenv("PROCESSOR_IDENTIFIER")
 }
 
+func fastCores() int { return 0 }
+
 func osVersion() string {
 	v := windows.RtlGetVersion()
 	const workstation = 1 // VER_NT_WORKSTATION

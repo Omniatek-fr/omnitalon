@@ -33,7 +33,7 @@ Omnitalon is one Go program. It serves its interface on 127.0.0.1, runs one engi
 3. **Triage.** Warm-up, three writings, a reading of 4 000 tokens and one of the length of the need, 12 questions. Out: does not start, card not used, memory, under 8 tokens/s, fewer than half of the scored questions right. A slow model stays when no quicker one is left. In Full, a model whose 60 questions would take more than the hour (from the mean of each family in its first ones, 4 to 12) is put aside in the same way (`model.long`); when they all would, the best one goes on alone. When that would leave nobody, the best of the models put aside for their speed or their answers stays: the answer then carries `quality.poor`. A trial fails only when no model could run.
    Express begins with one model. The next ones of the plan, two at most, are spares: one is downloaded and tried only when nobody before it is quick enough and has two thirds of the questions right. The best score wins. A spare that cannot be downloaded is put aside.
 4. **Quality** (full, night). Two finalists. Hidden codes when the context reaches 32 768. Pass 1 of 60 questions for each, then passes 2 and 3 in turn while the budget lasts; always all three at night. The 12 answers of the triage count as pass 1.
-5. **Tuning** of the winner at the requested context: one setting at a time, then the start again, the combination, the best one alone, the combination without q8_0. A setting counts above 3 % of time gained. Express never tries q8_0.
+5. **Tuning** of the winner at the requested context: one setting at a time (on the processor of a Mac the engine begins with the performance cores, so only all the cores are tried), then the start again, the combination, the best one alone, the combination without q8_0. A setting counts above 3 % of time gained. Express never tries q8_0.
 6. **Control.** A q8_0 cache kept by the tuning has its quality measured again and is refused if it drops.
    At night, the hidden codes are then searched in bigger contexts, up to the one of the model.
 7. **Answer.** Written once.
@@ -59,7 +59,7 @@ Everything is in one folder (`%LOCALAPPDATA%\Omnitalon`, `~/.local/share/omnital
 | Name | Content |
 |---|---|
 | `omnitalon.db` | trials, settings, list of the downloaded files |
-| `omnitalon-engine/` | llama.cpp, one folder per build and variant. The folders of other builds go at the start |
+| `omnitalon-engine/` | llama.cpp, one folder per build and variant (on a Mac, Metal and the processor share the same files). The folders of other builds go at the start |
 | `models/` | `<repository>/<file>`, unless the settings give another folder |
 | `cache/<version>/` | compiled sandbox |
 | `omnitalon.log`, `engine.log`, `launch.log` | the program, the engine of the trial, the launched model |
@@ -73,6 +73,15 @@ A file of a model is deleted only when the program downloaded it: it is then in 
 `app.Plan` takes `models.Pick`, cuts it to the size of the formula, and adds the files of the user. When nothing fits, the problem says what holds the card and what it could hold once free; `processor` and `shorter` are among its values when the processor, or shorter texts, leave a model to try. `Need.processor` leaves the card alone. The time of the downloads comes from the speed of the last one; when there is none, three seconds are measured on the start of the first model. The testing time is computed from the bandwidth of the memory: it is an estimate until the trial has measures.
 
 Only the hosts of `app.hosts` are contacted, to download, and only from the plan onwards. There is no search for updates yet: `check_updates` is kept for it.
+
+## Macs
+
+The chip of a Mac is a card of kind `unified`: it computes from the memory of the PC, up to the limit that macOS gives it. That limit is its `total_mib`; its `free_mib` is the limit or the available memory, whichever is lower. `Card.Usable` says whether models compute on a card, dedicated or unified.
+
+- Nothing spills on a Mac: what stays out of the card would be in the same memory. A model that fits is `card`, and a start that leaves a part of it out is refused with `model.memory`.
+- The available memory is the free, file-backed and purgeable pages of `vm_stat`. A model must leave 1 GiB of it, below which a measure stops, besides what the need keeps for the other programs.
+- One archive holds both variants, `metal` and `cpu`. The second one starts with `--device none`.
+- The interface takes the sentence `mac.<key>` in place of `<key>` when there is one, and says Mac for PC in the others. `words` does the same in the terminal.
 
 ## Commands
 
@@ -105,4 +114,4 @@ JSON under `/api/v1`. Types: `internal/api/api.go`, mirrored by `web/src/api.ts`
 
 ## Codes
 
-A code is `<area>.<what>`: `engine.start`, `engine.offcard`, `engine.gibberish`, `engine.dies`, `engine.glibc`, `engine.vcruntime`, `engine.download`, `engine.changed`, `model.memory`, `model.ram`, `model.slow`, `think.long` (the winner's thoughts would outlast the Full formula: measured without them), `model.long` (its questions would outlast the Full formula), `model.wrong`, `model.ctx`, `model.missing` (its file is gone), `model.download`, `model.forgets`, `model.cut`, `model.reach`, `disk.room`, `disk.full`, `net.offline`, `instance.running`, `sandbox.off`, `think.off`, `trial.slept`, `trial.open`, `trial.running` (the model cannot be launched meanwhile), `trial.none`, `trial.nobody`, `trial.budget`, `trial.outdated`, `trial.missing` (no such trial, or none done), `tune.refused`, `store.newer`, `quality.poor` (the answer got fewer than half of the questions right), `card.unmonitored`, `card.unread` (the reading failed: there may be a card), `card.busy` (`card`, `used_mib`, `total_mib`, `programs`, `fits_mib` once it is free), `plan.empty`, `need.missing`, `path.wrong` (`why`: `absolute`, `network`, `missing`, `unreadable`, `unwritable`, `file`, `model`, `truncated`, `text`), `request.wrong` (`what`), `request.refused` (`why`), `session.needed`, `internal`. Every code has a sentence in `web/src/i18n/fr.json` and `en.json`, under `fault.<code>`; a test compares the two sides.
+A code is `<area>.<what>`: `engine.start`, `engine.offcard`, `engine.gibberish`, `engine.dies`, `engine.glibc`, `engine.macos` (`found`, `need`), `engine.intel` (a Mac with an Intel chip; `why` is `rosetta` when only the program is made for Intel), `engine.vcruntime`, `engine.download`, `engine.changed`, `model.memory`, `model.ram`, `model.slow`, `think.long` (the winner's thoughts would outlast the Full formula: measured without them), `model.long` (its questions would outlast the Full formula), `model.wrong`, `model.ctx`, `model.missing` (its file is gone), `model.download`, `model.forgets`, `model.cut`, `model.reach`, `disk.room`, `disk.full`, `net.offline`, `instance.running`, `sandbox.off`, `think.off`, `trial.slept`, `trial.open`, `trial.running` (the model cannot be launched meanwhile), `trial.none`, `trial.nobody`, `trial.budget`, `trial.outdated`, `trial.missing` (no such trial, or none done), `tune.refused`, `store.newer`, `quality.poor` (the answer got fewer than half of the questions right), `card.unmonitored`, `card.unread` (the reading failed: there may be a card), `card.busy` (`card`, `used_mib`, `total_mib`, `programs`, `fits_mib` once it is free), `plan.empty`, `need.missing`, `path.wrong` (`why`: `absolute`, `network`, `missing`, `unreadable`, `unwritable`, `file`, `model`, `truncated`, `text`), `request.wrong` (`what`), `request.refused` (`why`), `session.needed`, `internal`. Every code has a sentence in `web/src/i18n/fr.json` and `en.json`, under `fault.<code>`; a test compares the two sides.

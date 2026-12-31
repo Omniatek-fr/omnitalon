@@ -15,7 +15,7 @@ export default function PcScreen() {
   if (!pc) return <Page title={t("step.pc")}><Waiting fault={first.fault} onRetry={first.reload} /></Page>;
 
   const m = pc.machine, cards = m.cards ?? [], programs = (m.programs ?? []).filter((p) => p.used_mib !== 0), present = pc.present ?? [];
-  const own = cards.filter((c) => c.kind === "dedicated"), main = own.reduce<Card | null>((a, c) => (!a || c.total_mib > a.total_mib ? c : a), null);
+  const own = cards.filter((c) => c.kind !== "shared"), main = own.reduce<Card | null>((a, c) => (!a || c.total_mib > a.total_mib ? c : a), null);
   const held = pc.where === "card" ? (pc.warnings ?? []).find((w) => w.code === "card.busy") : undefined;
   const kind = held && pc.fits_mib >= 0 && pc.fits_mib < 1024 ? "busy" /* no model of the list is that small */ : pc.fits_mib < 0 ? (pc.where === "card" ? "unknown" : "blind") : pc.fits_mib === 0 ? "nothing" : pc.where === "card" ? "card" : "ram";
   const sub = kind === "ram" && cards.length > 0 && !main ? "integrated" : kind === "blind" ? "unknown" : kind;
@@ -38,7 +38,7 @@ export default function PcScreen() {
           <h2>{t("step.pc")}</h2>
           <dl className="facts">
             <div><dt>{cards.length > 1 ? t("pc.cards") : t("pc.card")}</dt><dd>{cards.length === 0 ? t(m.cards_unread ? "pc.unreadable" : "pc.card.none") : cards.map((c) => (
-              <span key={c.id} className="block">{c.name}{c.kind === "shared" && <small className="mute"> ({t("pc.card.integrated")})</small>}</span>))}</dd></div>
+              <span key={c.id} className="block">{c.name}{c.kind === "shared" && <small className="mute"> ({t("pc.card.integrated")})</small>}{c.kind === "unified" && <small className="mute"> ({t("pc.card.unified", { x: size(c.total_mib) })})</small>}</span>))}</dd></div>
             <div><dt>{t("pc.ram")} <Help id="ram" /></dt><dd>{m.ram_total_mib < 0 ? t("pc.unreadable") : m.ram_free_mib < 0 ? size(m.ram_total_mib) : t("pc.freeOf", { a: size(m.ram_free_mib), b: size(m.ram_total_mib) })}</dd></div>
             <div><dt>{t("pc.disk")}</dt><dd>{m.disk_free_mib < 0 ? t("pc.unreadable") : t("pc.free", { x: size(m.disk_free_mib) })}</dd></div>
             <div><dt>{t("pc.cpu")}</dt><dd>{m.cpu || t("common.unknown")}</dd></div>
@@ -65,11 +65,11 @@ export default function PcScreen() {
   );
 }
 
-/** The memory that decides: what is taken, what is free, and the biggest model that fits. */
+/** The memory that decides: what is taken, what is free, and the biggest model that fits. On a Mac, the only one there is. */
 function Memory({ pc, card }: { pc: PC; card: Card | null }) {
   const { i18n: { t, size } } = useApp();
   const m = pc.machine;
-  const onCard = pc.where === "card" && card !== null;
+  const onCard = pc.where === "card" && card !== null && card.kind !== "unified";
   const total = onCard ? card.total_mib : m.ram_total_mib, free = onCard ? card.free_mib : m.ram_free_mib;
   if (total <= 0) return null;
   const known = free >= 0, used = known ? total - free : 0;

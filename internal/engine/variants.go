@@ -36,7 +36,7 @@ func Variants(m hardware.Machine) []Variant {
 	return order
 }
 
-// Candidates returns the order of Variants and, for each CUDA or Vulkan variant that was left out although the PC could
+// Candidates returns the order of Variants and, for each variant of the cards that was left out although the PC could
 // have used it, one of the Skip reasons: the interface says why an NVIDIA card is not used.
 func Candidates(m hardware.Machine) (order []Variant, skipped map[Variant]string) {
 	skipped = map[Variant]string{}
@@ -45,7 +45,7 @@ func Candidates(m hardware.Machine) (order []Variant, skipped map[Variant]string
 		goos = runtime.GOOS
 	}
 	add := func(v Variant) {
-		if _, err := archivesFor(goos, v); err != nil {
+		if _, err := archivesFor(goos, archOf(goos), v); err != nil {
 			skipped[v] = SkipNoBuild
 			return
 		}
@@ -54,6 +54,10 @@ func Candidates(m hardware.Machine) (order []Variant, skipped map[Variant]string
 	if len(m.Cards) == 0 && !m.CardsUnread { // the PC was read and has no card: nothing to download for one, nothing to warn about
 		add(CPU)
 		return order, skipped
+	}
+	if goos == "darwin" {
+		add(Metal)
+		return append(order, CPU), skipped
 	}
 	if slices.ContainsFunc(m.Cards, func(c hardware.Card) bool { return c.Vendor == "nvidia" }) {
 		switch major, ok := cudaMajor(m.CUDA); {
@@ -142,7 +146,7 @@ func prove(caller context.Context, in Installed, tiny string) error {
 	}
 	defer os.RemoveAll(tmp)
 	job := proto.Job{ID: "prove", Engine: proto.Engine{Kind: "llamacpp", ServerPath: in.Server}, Model: proto.Model{Path: tiny},
-		Settings: proto.Settings{Ctx: 128, Parallel: 1, ExtraArgs: proveExtra}}
+		Settings: proto.Settings{Ctx: 128, Parallel: 1, ExtraArgs: slices.Concat(proveExtra, in.Variant.Options())}}
 	srv, err := llamacpp.Start(ctx, job, filepath.Join(tmp, "server.log"))
 	if err != nil {
 		if e := stopped(err); e != nil {

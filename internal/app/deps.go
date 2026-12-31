@@ -274,7 +274,7 @@ func (s starter) Start(ctx context.Context, c measure.Config) (*measure.Server, 
 	}
 	job := proto.Job{ID: "trial", Engine: proto.Engine{Kind: "llamacpp", ServerPath: bin}, Model: proto.Model{Path: c.Files[0]},
 		Settings: proto.Settings{Ctx: c.Ctx, Parallel: 1, Think: think, Sampling: c.Sampling, KeepMiB: c.KeepMiB,
-			ExtraArgs: append(strings.Fields(os.Getenv(EngineArgsVariable)), c.Args...)}}
+			ExtraArgs: slices.Concat(strings.Fields(os.Getenv(EngineArgsVariable)), engine.Variant(c.Variant).Options(), c.Args)}}
 	srv, err := llamacpp.Start(ctx, job, s.app.logFile("engine"))
 	if err != nil {
 		if ctx.Err() != nil {
@@ -285,7 +285,7 @@ func (s starter) Start(ctx context.Context, c measure.Config) (*measure.Server, 
 	text := srv.Log()
 	info := srv.Info(ctx)
 	cards, _, known := llamacpp.Placed(text)
-	if c.Variant != string(engine.CPU) && info.CardLayers >= 0 && info.CardLayers < info.TotalLayers && !s.app.mayOverflow(c) {
+	if c.Variant != string(engine.CPU) && s.app.overflows(c, info, cards) {
 		if err := srv.Stop(); err != nil {
 			return nil, err
 		}
@@ -313,20 +313,38 @@ func startFault(err error, variant string) error {
 	return fault.New(se.Code, err, "variant", variant)
 }
 
-// mayOverflow tells whether a part of the model may stay in the memory of the PC: its experts, or anything on a PC without a
-// card of its own.
-func (a *App) mayOverflow(c measure.Config) bool {
+// overflows tells whether a part of a model that must be on the card stayed out of it. A dense model must have every layer
+// there, the experts of the others may stay in the memory of the PC. On a Mac nothing may: it is the same memory, and the
+// processor would only slow the card down.
+func (a *App) overflows(c measure.Config, info llamacpp.Info, cards map[string]float64) bool {
 	a.mu.Lock()
-	own := a.pc.Best() != nil
+	best := a.pc.Best()
 	a.mu.Unlock()
-	if !own {
-		return true
+	if best == nil {
+		return false
 	}
+	left, mac := info.CardLayers >= 0 && info.CardLayers < info.TotalLayers, best.Kind == hardware.Unified
+	if !left && !mac {
+		return false
+	}
+	experts, weights := a.weights(c)
+	if left {
+		return mac || !experts
+	}
+	placed := 0.0
+	for _, mib := range cards {
+		placed += mib
+	}
+	return experts && placed > 0 && placed < 0.9*float64(weights) // the layers count as placed even when their experts are not
+}
+
+// weights gives the size of a model in memory, and whether it has experts.
+func (a *App) weights(c measure.Config) (experts bool, mib int) {
 	for _, o := range a.offers {
 		if o.ID == c.ModelID {
-			return o.Experts
+			return o.Experts, o.WeightsMiB()
 		}
 	}
-	meta, err := models.ReadGGUF(c.Files[0])
-	return err == nil && meta.Experts > 0
+	f, err := models.Find(c.Files[0])
+	return err == nil && f.Offer.Experts, f.Offer.WeightsMiB()
 }

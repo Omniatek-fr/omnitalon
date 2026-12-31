@@ -173,7 +173,8 @@ func (b *Llama) Load(ctx context.Context, c Config) (Loaded, error) {
 	if err := b.unload(); err != nil {
 		return Loaded{}, err
 	}
-	if free := b.deps.RAMFreeMiB(); free >= 0 && free < minRAMMiB { // the other programs took it: the model has done nothing
+	free := b.deps.RAMFreeMiB()
+	if free >= 0 && free < minRAMMiB { // the other programs took it: the model has done nothing
 		return Loaded{}, fmt.Errorf("only %d MiB of memory are free before the start", free)
 	}
 	cards := b.deps.Cards(ctx)
@@ -186,7 +187,7 @@ func (b *Llama) Load(ctx context.Context, c Config) (Loaded, error) {
 	})
 	if err == nil {
 		b.config, b.client = c, chat.New(b.server.URL, b.meter)
-		b.loaded = b.describe(ctx, c, cards)
+		b.loaded = b.describe(ctx, c, cards, free)
 		b.loaded.LoadS = time.Since(begin).Seconds()
 		err = b.refuse(c)
 	}
@@ -200,12 +201,15 @@ func (b *Llama) Load(ctx context.Context, c Config) (Loaded, error) {
 	return b.loaded, nil
 }
 
-func (b *Llama) describe(ctx context.Context, c Config, before []hardware.Card) Loaded {
+// describe compares the memory of the cards with the one before the start. ramBefore is the free memory of the PC then.
+func (b *Llama) describe(ctx context.Context, c Config, before []hardware.Card, ramBefore int) Loaded {
 	s := b.server
 	l := Loaded{Ctx: s.Info.Ctx, CtxTrain: s.Info.CtxTrain, CardLayers: s.Info.CardLayers, TotalLayers: s.Info.TotalLayers,
 		CardMiB: map[string]float64{}, CardUsedMiB: -1, CardFreeMiB: -1, RAMFreeMiB: b.deps.RAMFreeMiB(), Command: s.Command}
+	placed := 0.0
 	for name, mib := range s.Placed.Cards {
 		l.CardMiB[name] = mib
+		placed += mib
 	}
 	if c.Variant == "cpu" {
 		return l
@@ -216,10 +220,16 @@ func (b *Llama) describe(ctx context.Context, c Config, before []hardware.Card) 
 	}
 	for _, card := range b.deps.Cards(ctx) {
 		was, seen := free[card.ID]
+		if card.Kind == hardware.Unified { // its free memory is that of the PC, cut to a limit that would hide a part of the model
+			was, card.FreeMiB = ramBefore, l.RAMFreeMiB
+		}
 		if !seen || was < 0 || card.FreeMiB < 0 {
 			continue
 		}
 		used := max(was-card.FreeMiB, 0)
+		if card.Kind == hardware.Unified { // macOS may count the weights as a copy of their file, that it can drop: they are used all the same
+			used = max(used, int(placed))
+		}
 		l.CardUsedMiB = max(l.CardUsedMiB, 0) + used
 		if used >= minCardMiB && (l.CardFreeMiB < 0 || card.FreeMiB < l.CardFreeMiB) {
 			l.CardFreeMiB = card.FreeMiB

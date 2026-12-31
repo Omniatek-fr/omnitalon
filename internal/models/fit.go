@@ -22,6 +22,7 @@ type Fit struct {
 const (
 	weightsFactor  = 1.1  // weights * 1.1: buffers of the engine
 	cardReserveMiB = 1024 // taken from the total when the free memory of the card is unknown
+	macReserveMiB  = 1024 // a measure stops below this free memory of the PC: on a Mac, the model takes from the same
 	// DiskReserveMiB is what stays free on the disk after a download.
 	DiskReserveMiB = 5 * 1024
 	windowSlack    = 512 // cells of a sliding window held beyond its size (a batch)
@@ -191,9 +192,9 @@ func shapeFor(o Offer) (Shape, float64) {
 	return genericShape(), -1
 }
 
-// cardMiB is the memory of the card the models use: the dedicated card with the most memory, its free memory (its
+// cardMiB is the memory of the card the models use: the usable card with the most memory, its free memory (its
 // total minus 1 GiB when unknown) less the part kept for others. ok is false without a usable card; an integrated
-// card counts as no card.
+// card counts as no card. The card of a Mac has the memory of the PC, up to a limit: both must leave the room.
 func cardMiB(m hardware.Machine, keep int) (avail int, ok bool) {
 	c := m.Best()
 	if c == nil || c.TotalMiB <= 0 {
@@ -202,6 +203,9 @@ func cardMiB(m hardware.Machine, keep int) (avail int, ok bool) {
 	free := c.FreeMiB
 	if free < 0 {
 		free = c.TotalMiB - cardReserveMiB
+	}
+	if c.Kind == hardware.Unified && m.RAMFreeMiB > 0 {
+		free = min(free, m.RAMFreeMiB-macReserveMiB)
 	}
 	return max(min(free, c.TotalMiB)-max(keep, 0), 0), true
 }
@@ -222,7 +226,7 @@ func ramMiB(m hardware.Machine) int {
 
 // Fits says where a model runs: the weights times 1.1 plus the cache at ctx, against the card less keepVRAMMiB.
 // A dense model that does not fit the card is refused; a model with experts may overflow into memory, keeping
-// min(4 GiB, 25 %) of it free. Without a usable card everything is in memory. A part of the list read from the disk
+// min(4 GiB, 25 %) of it free, except on a Mac: what overflows would stay in the same memory. Without a usable card everything is in memory. A part of the list read from the disk
 // (role disk_table) counts for the disk only. A file to download must also leave DiskReserveMiB free.
 func Fits(m hardware.Machine, o Offer, ctx, keepVRAMMiB int) Fit {
 	shape, nonExpert := shapeFor(o)
@@ -240,7 +244,7 @@ func Fits(m hardware.Machine, o Offer, ctx, keepVRAMMiB int) Fit {
 		switch {
 		case need <= avail:
 			code = "card"
-		case o.Experts && nonExpert > 0 && nonExpert < 1:
+		case o.Experts && nonExpert > 0 && nonExpert < 1 && m.Best().Kind != hardware.Unified:
 			// The card takes the part outside the experts and the cache, then as many experts as it holds.
 			outside := int(math.Ceil(weights*nonExpert*weightsFactor + cache))
 			if outside <= avail && need-avail <= ramMiB(m) {

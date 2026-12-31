@@ -121,7 +121,7 @@ function Now({ run, live, streaming }: { run: Run; live: Live | null; streaming:
           <Curve values={curve} /></>}
         {run.phase === "tune" && <p className="small">{t("live.setting", { x: settings(run.setting) })}</p>}
         <div className="gauges">
-          {(live.cards ?? []).filter((c) => c.kind === "dedicated" || c.total_mib > 0).map((c) => <CardGauge key={c.id} c={c} alone={live.cards?.length === 1} />)}
+          {(live.cards ?? []).filter((c) => c.kind === "dedicated" || c.kind === "shared" && c.total_mib > 0).map((c) => <CardGauge key={c.id} c={c} alone={live.cards?.length === 1} />)}
           {live.ram_free_mib >= 0 && <div className="gauge"><span className="small mute">{t("live.ramFree")}</span><span className="n">{size(live.ram_free_mib)}</span></div>}
         </div>
       </div>}

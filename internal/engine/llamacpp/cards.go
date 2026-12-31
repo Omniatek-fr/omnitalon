@@ -102,12 +102,12 @@ func libDirs(bin string) []string {
 	return out
 }
 
-var device = regexp.MustCompile(`(?m)^\s*((?:CUDA|Vulkan|Metal|ROCm|SYCL)\d*):\s*(\S.*)$`)
+var device = regexp.MustCompile(`(?m)^\s*((?:CUDA|Vulkan|MTL|ROCm|SYCL)\d*):\s*(\S.*)$`)
 
 // memory is the end of a line of --list-devices: "(12288 MiB, 11000 MiB free)".
 var memory = regexp.MustCompile(`^(.*) \((\d+) MiB, (\d+) MiB free\)$`)
 
-// Device is a card that the engine sees: name ("CUDA0", "Vulkan1"), description, and the memory it announces. On an
+// Device is a card that the engine sees: name ("CUDA0", "Vulkan1", "MTL0"), description, and the memory it announces. On an
 // integrated card the total adds every memory heap: it is shared memory, not memory of the card. -1: not announced.
 type Device struct {
 	Name, Description string
@@ -258,7 +258,9 @@ func Placed(log string) (cards map[string]float64, cpu float64, known bool) {
 			continue
 		}
 		known = true
-		if n := m[1]; device.MatchString(n + ": x") { // CUDA0, Vulkan1...; CPU, CPU_Mapped, CUDA_Host stay in memory
+		// Metal names its memory by the way it was given: MTL0, MTL0_Mapped (the file itself, the usual one), MTL0_Private.
+		n := strings.TrimSuffix(strings.TrimSuffix(m[1], "_Mapped"), "_Private")
+		if device.MatchString(n + ": x") { // CUDA0, Vulkan1...; CPU, CPU_Mapped, CUDA_Host stay in memory
 			cards[n] += v
 		} else {
 			cpu += v
