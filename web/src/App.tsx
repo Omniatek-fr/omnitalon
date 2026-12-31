@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Fault, type NeedID, type PC, type Settings as SettingsT, type Trial } from "./api.ts";
+import { TrialFault } from "./components/Actions.tsx";
 import { FaultBanner, Waiting } from "./components/Bits.tsx";
 import Header from "./components/Header.tsx";
 import { Logo } from "./components/Icon.tsx";
@@ -23,7 +24,8 @@ export default function App() {
   const [pc, setPC] = useState<PC | null>(null);
   const known = useRef(new Map<string, string>());
   const lang = pickLang(settings?.lang ?? "", navigator.languages);
-  const i18n = useMemo(() => makeI18n(lang, lang === "fr" ? fr : en), [lang]);
+  const mac = pc ? pc.machine.os === "darwin" : /Macintosh/.test(navigator.userAgent); // the browser is on the same machine
+  const i18n = useMemo(() => makeI18n(lang, lang === "fr" ? fr : en, mac), [lang, mac]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const saveSettings = useCallback(async (s: SettingsT) => { setSettings((await api.setSettings(s)) ?? s); }, []);
@@ -92,7 +94,10 @@ function Shell({ onSettings }: { onSettings: (s: SettingsT) => void }) {
       <Header screen={screen} need={need || run?.need.need} answered={answered} />
       <main id="main">
         {elsewhere && <div className="strip" role="status"><span>{t(run.state === "paused" ? "run.elsewhere.paused" : "run.elsewhere")}</span> <a href={href("trials")}>{t("run.follow")}</a></div>}
-        {notices.length > 0 && <div className="notices" role="status">{notices.map((f) => <FaultBanner key={f.code} fault={f} tone="warn" onClose={() => dismiss(f)} />)}</div>}
+        {notices.length > 0 && <div className="notices" role="status">{notices.map((f) => {
+          const Shown = /^(engine|sandbox)\.(?!changed)|^internal$/.test(f.code) ? TrialFault : FaultBanner; // the others are not failures
+          return <Shown key={f.code} fault={f} tone="warn" onClose={() => dismiss(f)} />;
+        })}</div>}
         {trials && route.screen ? pages[screen]() : <div className="page"><Waiting fault={fault} onRetry={() => setTurn(turn + 1)} /></div>}
       </main>
     </>

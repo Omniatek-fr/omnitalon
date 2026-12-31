@@ -3,12 +3,12 @@
 export type Fault = { code: string; params?: Record<string, unknown> };
 
 export type Card = {
-  id: string; name: string; vendor: string; kind: "dedicated" | "shared"; source: string;
+  id: string; name: string; vendor: string; kind: "dedicated" | "shared" | "unified"; source: string;
   total_mib: number; free_mib: number; util_pct: number; temp_c: number;
 };
 export type Program = { name: string; used_mib: number };
 export type Machine = {
-  os: string; os_version: string; cpu: string; threads: number;
+  os: string; os_version: string; cpu: string; threads: number; fast_cores?: number;
   ram_total_mib: number; ram_free_mib: number; disk_free_mib: number;
   cards: Card[] | null; cards_unread?: boolean; programs: Program[] | null; driver: string; cuda: string; monitored: boolean;
 };
@@ -151,6 +151,8 @@ export const api = {
   export: (to: "ollama" | "lmstudio", id?: number) => call<Export>("GET", `export${query({ id, to })}`),
   cleanup: (ids: string[], confirm: boolean) => call<Present[] | null | undefined>("POST", "cleanup", confirm ? { ids, confirm } : { ids }),
   share: (kind: "card" | "problem", lang: string, id?: number) => call<Share>("GET", `share${query({ id, kind, lang })}`),
+  report: () => call<{ text: string }>("GET", "report"),
+  saveReport: () => call<{ path: string }>("POST", "report"),
   settings: () => call<Settings>("GET", "settings"),
   setSettings: (s: Settings) => call<Settings | undefined>("PUT", "settings", s),
   quit: () => call<void>("POST", "quit"),

@@ -175,9 +175,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if !ok {
 		status = http.StatusConflict
 	}
-	if f.Cause != nil {
-		s.logRequest(r, err)
-	}
+	s.logRequest(r, err)
 	s.writeFault(w, status, f)
 }
 

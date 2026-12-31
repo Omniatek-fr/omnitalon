@@ -215,6 +215,8 @@ func cpuName() string {
 	return ""
 }
 
+func fastCores() int { return 0 }
+
 func osVersion() string {
 	b, _ := os.ReadFile("/etc/os-release")
 	return osRelease(string(b))

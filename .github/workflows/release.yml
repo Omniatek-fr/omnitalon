@@ -1,9 +1,12 @@
 name: release
 
-# A tag v1.2.3 builds everything, and leaves a draft release for a person to read and publish.
+# A tag v1.2.3 builds everything, and leaves a draft release for a person to read and publish. By hand, or on the branch
+# "macos", it is a rehearsal: everything is built and tried, nothing is released.
 on:
   push:
     tags: ["v*"]
+    branches: [macos]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,7 +35,19 @@ jobs:
           enable-cache: false
 
       - id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          version=0.0.0-dev
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The Mac section gives a full address: "latest" never leads to a pre-release.
+      - name: The README gives the archive of this version, in both languages
+        if: github.ref_type == 'tag'
+        run: |
+          n=$(grep -cF "/releases/download/v$VERSION/omnitalon-$VERSION-macos-arm64.tar.gz" README.md) || true
+          [ "$n" = 2 ] || { echo "README.md gives another version" >&2; exit 1; }
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
 
       - name: Assets
         run: go run ./tools/assets
@@ -48,7 +63,17 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: files
-          path: dist/omnitalon*
+          path: |
+            dist/omnitalon*
+            !dist/*-macos-*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-unsealed
+          path: dist/omnitalon-*-macos-*
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -145,8 +170,43 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+  macos:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: macos-unsealed
+          path: unsealed
+
+      - name: Seal the application
+        run: |
+          file="omnitalon-$VERSION-macos-arm64.tar.gz"
+          tools/macos-sign.sh "$VERSION" "$PWD/unsealed/$file" "$PWD/dist/$file"
+
+      - name: Install, run, uninstall
+        run: tools/macos-trial.sh "$VERSION" "dist/omnitalon-$VERSION-macos-arm64.tar.gz"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos
+          path: dist/omnitalon-*-macos-*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
   release:
-    needs: [build, installer]
+    if: github.ref_type == 'tag'
+    needs: [build, installer, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -154,7 +214,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: files
-          pattern: "{files,installer}"
+          pattern: "{files,installer,macos}"
           merge-multiple: true
 
       - name: Draft release

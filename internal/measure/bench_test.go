@@ -18,12 +18,16 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/chat"
 	"github.com/Omniatek-fr/omnitalon/internal/choice"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/hardware"
 	"github.com/Omniatek-fr/omnitalon/internal/sandbox"
 	"github.com/Omniatek-fr/omnitalon/internal/scoring"
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
 	if len(os.Args) == 2 && os.Args[1] == "sandbox-child" {
 		os.Exit(sandbox.ChildMain(os.Stdin, os.Stdout))
 	}
@@ -225,6 +229,21 @@ func TestLoad(t *testing.T) {
 	b.Load(t.Context(), other)
 	if f.starts != 2 || f.stops != 1 {
 		t.Errorf("%d starts, %d stops: another setting asks for a new start", f.starts, f.stops)
+	}
+}
+
+// On a Mac the memory of the card is that of the PC: the limit of the card hides nothing, and weights that macOS counts as a
+// copy of their file are used all the same.
+func TestLoadOnAMac(t *testing.T) {
+	for _, c := range []struct{ after, used int }{{12000, 4000}, {15500, 2400}} {
+		b, f := newBench(t)
+		b.deps.Cards = func(context.Context) []hardware.Card {
+			return []hardware.Card{{ID: "apple", Kind: hardware.Unified, TotalMiB: 10922, FreeMiB: 10922}}
+		}
+		f.startFn = func(context.Context) error { f.ram.Store(int64(c.after)); return nil }
+		if l, err := b.Load(t.Context(), onCard); err != nil || l.CardUsedMiB != c.used || l.CardFreeMiB != c.after {
+			t.Errorf("%d MiB free after the start: %+v, %v", c.after, l, err)
+		}
 	}
 }
 

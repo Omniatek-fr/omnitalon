@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/signal"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/app"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
 	"github.com/Omniatek-fr/omnitalon/internal/instance"
+	"github.com/Omniatek-fr/omnitalon/internal/report"
 	"github.com/Omniatek-fr/omnitalon/internal/words"
 )
 
@@ -105,16 +107,17 @@ func runTry(args []string) int {
 		return 1
 	}
 	defer lock.Release()
-	logTo(dir)
+	report.LogTo(dir, version, append([]string{"try"}, args...), true)
 	a, err := app.Open(dir, version)
 	if err != nil {
-		return fail(err)
+		return failReport(err)
 	}
+	defer log.Print("the program ends")
 	defer a.Close()
 	tell := func(text string) { fmt.Println(time.Now().Format("15:04:05"), text) }
 
 	if *calibrate {
-		c, err := a.Calibrate(ctx, only[0], need.Need, need.TestLang, *ctxTokens, *think, *result, tell)
+		c, err := a.Calibrate(ctx, only[0], need.Need, need.TestLang, *ctxTokens, *think, *result, func(text string) { log.Print(text); tell(text) })
 		if err != nil {
 			if ctx.Err() != nil {
 				fmt.Println(say("Arrêté. La même commande reprend où elle en était.", "Stopped. The same command goes on from there."))
@@ -210,7 +213,7 @@ func follow(ctx context.Context, a *app.App, need api.Need, only []string, fresh
 		if last.Fault == nil {
 			last.Fault = fault.New("internal", errors.New("the trial was stopped"))
 		}
-		return fail(last.Fault)
+		return failReport(last.Fault)
 	}
 	answer, err := a.Answer(ctx, last.ID)
 	if err != nil {

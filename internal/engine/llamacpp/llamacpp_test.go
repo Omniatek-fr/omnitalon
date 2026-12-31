@@ -17,9 +17,18 @@ import (
 	"time"
 
 	"github.com/Omniatek-fr/omnitalon/internal/engine/proto"
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 )
 
 const fullHelp = "--flash-attn --cache-ram --fit --reasoning [on|off|auto]"
+
+// TestMain also plays the guard of the engines, on macOS.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
+	os.Exit(m.Run())
+}
 
 func job() proto.Job {
 	return proto.Job{ID: "j", Engine: proto.Engine{Kind: "llamacpp", ServerPath: "srv"}, Model: proto.Model{Path: "m.gguf"},
@@ -139,6 +148,10 @@ func TestFailureCodes(t *testing.T) {
 		t.Errorf("old glibc: %s", got)
 	}
 	libstdcpp := []string{"/lib/libstdc++.so.6: version `GLIBCXX_3.4.30' not found"}
+	dyld := []string{"  Referenced from: <7A6A308B> libllama-server-impl.dylib (built for macOS 13.3 which is newer than running OS)"}
+	if got := classify(&exitError{Code: -1}, dyld); got != CodeMacOS {
+		t.Fatal(got)
+	}
 	if got := classify(&exitError{Code: 1}, libstdcpp); got != CodeStart {
 		t.Errorf("old libstdc++ is a plain start failure: %s", got)
 	}

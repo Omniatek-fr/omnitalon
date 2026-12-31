@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -44,8 +45,14 @@ type Installed struct {
 // Root returns the folder under dir where everything Omnitalon installs lives.
 func Root(dir string) string { return filepath.Join(dir, rootName) }
 
-// folderName is the folder of a variant under the root. Variants live side by side and are repaired one by one.
-func folderName(v Variant) string { return "engine-" + Build + "-" + string(v) }
+// folderName is the folder of a variant under the root. Variants live side by side and are repaired one by one,
+// except the two of a Mac: they are the same files.
+func folderName(v Variant) string {
+	if v == CPU && runtime.GOOS == "darwin" {
+		v = Metal
+	}
+	return "engine-" + Build + "-" + string(v)
+}
 
 // Install downloads, checks and extracts the pinned llama.cpp (processor variant) and the tiny model under
 // dir/omnitalon-engine. It returns the path of llama-server and of the model.
@@ -110,6 +117,9 @@ func Purge(dir string) error {
 // after checking their digests and their Microsoft signature. Nothing outside the folder Omnitalon created is touched.
 // p receives the bytes of every archive together. Errors that the interface translates are *fault.Fault.
 func InstallVariant(ctx context.Context, dir string, v Variant, p fetch.Progress) (Installed, error) {
+	if f := CheckMac(); f != nil {
+		return Installed{}, f
+	}
 	list, err := Archives(v)
 	if err != nil {
 		return Installed{}, err

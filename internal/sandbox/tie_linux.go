@@ -8,8 +8,9 @@ import (
 
 // tieBefore: the kernel kills the child when the thread that started it ends, so when the parent is killed. Its own
 // process group keeps it away from the Ctrl-C of the terminal and lets the parent kill its descendants too.
-func tieBefore(cmd *exec.Cmd) {
+func tieBefore(cmd *exec.Cmd) (untie func(), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
+	return func() {}, nil
 }
 
 // tieAfter returns the function that kills the child.

@@ -41,7 +41,7 @@ func checkEngine(ctx context.Context, o Options) Check {
 	step("installé en %.1f s : %s", time.Since(begin).Seconds(), filepath.Base(server))
 
 	job := proto.Job{ID: "proof", Engine: proto.Engine{Kind: "llamacpp", ServerPath: server}, Model: proto.Model{Path: model},
-		Settings: proto.Settings{Ctx: 128, Parallel: 1}}
+		Settings: proto.Settings{Ctx: 128, Parallel: 1, ExtraArgs: engine.CPU.Options()}}
 	begin = time.Now()
 	srv, err := llamacpp.Start(ctx, job, filepath.Join(engine.Root(dir), "server.log"))
 	if err != nil {

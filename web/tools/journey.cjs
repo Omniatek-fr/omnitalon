@@ -130,6 +130,14 @@ async function journey(browser, lang, [w, h]) {
     await shot(page, "home");
     await page.evaluate(() => { location.hash = "#/settings"; });
     await shot(page, "settings");
+    await page.locator(".settings .row button").first().click(); // the diagnostic file, which the demo does not write
+    await page.locator("dialog textarea").waitFor({ timeout: 60000 });
+    if (!/Demo card/.test(await page.locator("dialog textarea").inputValue())) bad.push("the diagnostic file does not describe the PC");
+    await page.locator("dialog .primary").click();
+    await page.getByText("(demo) omnitalon-report.txt").waitFor({ timeout: 8000 });
+    await shot(page, "diagnostic");
+    await page.keyboard.press("Escape");
+    await page.locator("dialog").waitFor({ state: "detached" });
     await page.locator(".settings > section:last-child .danger").click();
     await page.locator("dialog .danger").click();
     await page.locator("main.gone").waitFor();

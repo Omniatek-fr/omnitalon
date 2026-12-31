@@ -110,6 +110,8 @@ func TestRound1(t *testing.T) {
 		// 48 x (22000 + 1536 - 11000) / 22000 = 27.4, then 6 more
 		{"experts that spill", Facts{Read: 500, SizeMiB: 20000, Blocks: 48, Card: true, Spills: true, FreeMiB: 11000, Threads: 16}, "spec/ngram cache/q8 experts/28 experts/34 experts/all threads/8 threads/16"},
 		{"quality cannot be checked again", Facts{Read: 500, SizeMiB: 20000, Blocks: 30, Card: true, Spills: true, FreeMiB: 1000, Threads: 16, KeepCache: true}, "spec/ngram experts/all threads/8 threads/16"},
+		{"processor of a Mac: the engine begins with its performance cores", Facts{Read: 500, SizeMiB: 1000, Threads: 8, FastCores: 4}, "spec/ngram threads/8"},
+		{"card of a Mac", Facts{Read: 12000, SizeMiB: 5000, Card: true, Threads: 8, FastCores: 4, FreeMiB: 9000}, "ub/1024 ub/2048 spec/ngram"},
 		{"no card", Facts{Read: 500, SizeMiB: 1000, Threads: 12}, "spec/ngram threads/6 threads/12"},
 	} {
 		if got := names(Round1(c.f)); got != c.want {

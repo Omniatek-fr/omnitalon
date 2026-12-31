@@ -36,10 +36,13 @@ func DataDir() (string, error) {
 		}
 		return "", errors.New("LOCALAPPDATA is not set")
 	}
+	home, err := os.UserHomeDir()
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(home, "Library", "Application Support", "Omnitalon"), err
+	}
 	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) { // the standard says to ignore a relative one
 		return filepath.Join(dir, "omnitalon"), nil
 	}
-	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}

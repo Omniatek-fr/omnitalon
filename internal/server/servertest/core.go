@@ -513,6 +513,14 @@ func (c *Core) Share(ctx context.Context, trial int64, kind, lang string) (text,
 	return "NVIDIA GeForce RTX 3060 12 GB\nGemma 4 12B QAT Q4_0, 45.2 tokens/s, 88 % (80 to 95)\n", "https://github.com/Omniatek-fr/omnitalon/issues/new?template=card.yml", nil
 }
 
+func (c *Core) Report(ctx context.Context) (string, error) {
+	return "OMNITALON - DIAGNOSTIC FILE\n\nomnitalon 0.0.0-test, Windows 11 25H2\nfault engine.start variant=cuda13\n", nil
+}
+
+func (c *Core) SaveReport(ctx context.Context) (string, error) {
+	return "/downloads/omnitalon-report-2027-01-05-1842.txt", nil
+}
+
 func (c *Core) Settings(ctx context.Context) (api.Settings, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

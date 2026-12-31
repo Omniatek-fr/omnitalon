@@ -9,8 +9,9 @@ import (
 
 // tieBefore: the kernel kills the engine if the thread that started it disappears (so if the program is killed). Its own
 // process group lets us stop its descendants too.
-func tieBefore(cmd *exec.Cmd) {
+func tieBefore(cmd *exec.Cmd) (untie func(), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
+	return func() {}, nil
 }
 
 func tieAfter(cmd *exec.Cmd) error { return nil }

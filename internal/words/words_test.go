@@ -22,6 +22,9 @@ func TestFault(t *testing.T) {
 		{fr, fault.New("quality.poor", nil, "right", 5, "asked", 12.0), "juste à 5 questions sur 12 seulement"},
 		{en, fault.New("path.wrong", nil, "why", "network"), "on the network"},
 		{en, fault.New("engine.new", nil), "unexpected problem"},
+		{fr.OnMac(), fault.New("trial.nobody", nil), "sur ton Mac."},
+		{en.OnMac(), fault.New("model.memory", nil), "than your Mac can give it"},
+		{en, fault.New("engine.macos", nil, "found", "12.7", "need", "13.3"), "has macOS 12.7"},
 	} {
 		if got := c.w.Fault(c.f); !strings.Contains(got, c.want) || strings.Contains(got, "{") {
 			t.Errorf("%s: %q, want %q", c.f.Code, got, c.want)

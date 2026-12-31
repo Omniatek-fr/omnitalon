@@ -41,6 +41,25 @@ func TestAllOnTheProcessorIsSaid(t *testing.T) {
 	}
 }
 
+// The lines of a real M1 Max (llama.cpp issue 22800), then the same with every weight left on the processor.
+func TestMetalIsACard(t *testing.T) {
+	metal := `llama_prepare_model_devices: using device MTL0 (Apple M1 Max) (unknown id) - 21844 MiB free
+load_tensors: loading model tensors, this can take a while... (mmap = true, direct_io = false)
+load_tensors: offloaded 25/25 layers to GPU
+load_tensors:   CPU_Mapped model buffer size =   379.71 MiB
+load_tensors:  MTL0_Mapped model buffer size = 11120.23 MiB
+`
+	if cards, cpu, _ := Placed(metal); cards["MTL0"] != 11120.23 || cpu != 379.71 || WrongPlace(metal, nil) != "" {
+		t.Error(cards, cpu)
+	}
+	if used := Used(metal); len(used) != 1 || used[0] != (UsedDevice{Name: "MTL0", Description: "Apple M1 Max", FreeMiB: 21844}) {
+		t.Errorf("%+v", used)
+	}
+	if cards, cpu, _ := Placed(strings.ReplaceAll(metal, "MTL0_Mapped", "CPU_Mapped")); len(cards) != 0 || cpu < 11499 {
+		t.Error(cards, cpu)
+	}
+}
+
 func TestProcessorOnPurpose(t *testing.T) {
 	for _, a := range [][]string{{"-ngl", "0"}, {"--n-gpu-layers=0"}, {"--device", "none"}} {
 		if !AsksCPU(a) {
@@ -150,12 +169,13 @@ func TestPCIID(t *testing.T) {
 
 func TestListDevices(t *testing.T) {
 	bin := buildFake(t)
-	t.Setenv("FAKE_DEVICES", "CUDA0: NVIDIA GeForce RTX 3060 (Laptop) (6144 MiB, 5900 MiB free)|Vulkan1: Intel(R) UHD Graphics (16000 MiB, 15000 MiB free)|Vulkan2: odd card")
+	t.Setenv("FAKE_DEVICES", "CUDA0: NVIDIA GeForce RTX 3060 (Laptop) (6144 MiB, 5900 MiB free)|Vulkan1: Intel(R) UHD Graphics (16000 MiB, 15000 MiB free)|Vulkan2: odd card|MTL0: Apple M5 (18186 MiB, 18185 MiB free)|BLAS: Accelerate (0 MiB, 0 MiB free)")
 	got, ok := ListDevices(context.Background(), bin)
 	want := []Device{
 		{"CUDA0", "NVIDIA GeForce RTX 3060 (Laptop)", 6144, 5900},
 		{"Vulkan1", "Intel(R) UHD Graphics", 16000, 15000},
 		{"Vulkan2", "odd card", -1, -1},
+		{"MTL0", "Apple M5", 18186, 18185}, // Accelerate is a library of the processor
 	}
 	if !ok || !slices.Equal(got, want) {
 		t.Fatalf("%v %+v", ok, got)

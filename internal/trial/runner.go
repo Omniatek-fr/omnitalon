@@ -1,9 +1,11 @@
 package trial
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"sync"
@@ -242,6 +244,7 @@ func (r *Runner) launch(id int64) error {
 	r.cancel, r.ended = cancel, make(chan struct{})
 	r.mu.Unlock()
 	r.publish(state)
+	log.Printf("trial %d: runs, need %+v, context %d, %d models, variants %s", id, w.Need, w.Ctx, len(w.Candidates), strings.Join(r.variants(w.Need, w.Machine), " "))
 	go r.loop(ctx, id, r.ended)
 	return nil
 }
@@ -469,6 +472,13 @@ func (r *Runner) loop(ctx context.Context, id int64, ended chan struct{}) {
 			last.Fault = fault.Of(err) // the next start of the program pauses it
 		}
 	}
+	why := "no fault"
+	if last.Fault != nil {
+		why = last.Fault.Line()
+	} else if last.State == store.Paused {
+		why = "asked"
+	}
+	log.Printf("trial %d: %s, %s", id, last.State, why)
 	r.mu.Lock()
 	r.cancel, r.ended, r.download = nil, nil, nil
 	r.run = last
@@ -501,6 +511,7 @@ func (r *Runner) steps(ctx context.Context, id int64) (last api.Run, err error) 
 		slept := r.watch.stop()
 		cancel(nil)
 		if slept {
+			log.Printf("trial %d: the PC slept during a task, which starts again", id)
 			r.notice(fault.New("trial.slept", nil))
 			r.closeBench()
 			continue
@@ -530,6 +541,7 @@ func (r *Runner) do(ctx context.Context, s *study) error {
 	case Compare:
 		return r.compare(ctx, s, t)
 	case Drop:
+		log.Printf("trial %d: configuration %d put aside: %s", s.ID, t.ConfigID, t.Fault.Line())
 		return r.store.SetConfigFault(s.ID, t.ConfigID, t.Fault, r.spent(0))
 	case Pause:
 		return t.Fault
@@ -612,14 +624,21 @@ func (r *Runner) progress(model string) Progress {
 	}
 }
 
-func (r *Runner) endProgress() {
+// endProgress says how far it went.
+func (r *Runner) endProgress() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.download = nil
+	d := r.download
+	if r.download = nil; d == nil {
+		return "nothing to fetch"
+	}
+	return fmt.Sprintf("%d of %d MiB, %.1f MB/s", d.Done>>20, d.Total>>20, max(0, d.BPS)/1e6)
 }
 
 func (r *Runner) engine(ctx context.Context, variant string) error {
+	begin := time.Now()
 	refuse := func(err error) {
+		log.Printf("engine %s: refused after %.1f s: %s", variant, time.Since(begin).Seconds(), fault.Of(err).Line())
 		r.engines[variant] = fault.Of(err)
 		r.notice(fault.Of(err))
 	}
@@ -631,21 +650,25 @@ func (r *Runner) engine(ctx context.Context, variant string) error {
 		refuse(fault.New("engine.dies", nil, "variant", variant))
 		return nil
 	}
+	log.Printf("engine %s: install", variant)
 	err := r.call(ctx, func() error { return r.d.Install(ctx, variant, r.progress("engine")) })
-	r.endProgress()
+	fetched := r.endProgress()
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
 	if err != nil {
 		if ours(err) {
+			log.Printf("engine %s: install failed after %.1f s, %s: %s", variant, time.Since(begin).Seconds(), fetched, fault.Of(err).Line())
 			return err
 		}
 		refuse(err)
 		return nil
 	}
+	log.Printf("engine %s: in place after %.1f s, %s", variant, time.Since(begin).Seconds(), fetched)
 	if err := r.store.SetSetting(proofs(variant), dead+1); err != nil {
 		return err
 	}
+	begin = time.Now()
 	err = r.call(ctx, func() error { return r.d.Prove(ctx, variant) })
 	if err := r.store.SetSetting(proofs(variant), 0); err != nil {
 		return err
@@ -657,6 +680,7 @@ func (r *Runner) engine(ctx context.Context, variant string) error {
 		refuse(err)
 		return nil
 	}
+	log.Printf("engine %s: computes right, checked in %.1f s", variant, time.Since(begin).Seconds())
 	r.engines[variant] = nil
 	return nil
 }
@@ -665,11 +689,18 @@ func (r *Runner) fetch(ctx context.Context, s *study, t Task) error {
 	c := s.candidateRow(t.Candidate)
 	var paths []string
 	var mine bool
+	begin := time.Now()
+	log.Printf("download of %s: start, %d MiB", c.ModelID, c.Offer.DownloadBytes()>>20)
 	err := r.call(ctx, func() (err error) {
 		paths, mine, err = r.d.Download(ctx, c.Offer, r.progress(t.Model))
 		return err
 	})
-	r.endProgress()
+	end := fmt.Sprintf("after %.1f s, %s", time.Since(begin).Seconds(), r.endProgress())
+	if err == nil {
+		log.Printf("download of %s: %d files there %s, ours: %v", c.ModelID, len(paths), end, mine)
+	} else {
+		log.Printf("download of %s: stopped %s: %s", c.ModelID, end, fault.Of(err).Line())
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
@@ -705,6 +736,9 @@ func (s *study) candidateRow(id int64) *store.Candidate {
 func (r *Runner) play(ctx context.Context, s *study, t Task) error {
 	_, begin := r.d.Clock()
 	took := func() float64 { _, now := r.d.Clock(); return (now - begin).Seconds() }
+	told := func(what, format string, args ...any) {
+		log.Printf("trial %d: %s of %s: %s", s.ID, what, t.Config.Line(), fmt.Sprintf(format, args...))
+	}
 
 	name := fmt.Sprint(t.Candidate, " ", t.Stage, " ", key(t.Config))
 	config, fresh := t.ConfigID, false
@@ -730,10 +764,12 @@ func (r *Runner) play(ctx context.Context, s *study, t Task) error {
 				}
 			}
 			if model {
+				told("start", "refused after %.1f s: %s", took(), flt.Line())
 				return r.store.SetConfigFault(s.ID, id, flt, r.spent(took()))
 			}
 		}
 		if err != nil {
+			told("start", "failed after %.1f s, not because of the model: %s", took(), fault.Of(err).Line())
 			if err := r.store.UncountStart(id); err != nil {
 				return err
 			}
@@ -747,6 +783,7 @@ func (r *Runner) play(ctx context.Context, s *study, t Task) error {
 			}
 			return nil // once more
 		}
+		told("start", "%s", l.Line())
 		if err := r.store.SetLoaded(id, l); err != nil {
 			return err
 		}
@@ -757,8 +794,10 @@ func (r *Runner) play(ctx context.Context, s *study, t Task) error {
 	err := r.call(ctx, func() (err error) { got, err = r.d.Bench.Play(ctx, t.Step); return err })
 	if err == nil && !r.watch.gap() {
 		r.stumble = 0
+		log.Printf("trial %d: %s: %s", s.ID, t.Step.Line(), got.Line())
 		return r.store.AddStep(s.ID, config, t.Step, got, r.spent(took()))
 	}
+	told(t.Step.Line(), "not finished after %.1f s: %v", took(), cmp.Or(err, context.Cause(ctx)))
 	if ctx.Err() != nil {
 		if fresh {
 			if err := r.store.UncountStart(config); err != nil {
@@ -798,9 +837,11 @@ func (r *Runner) compare(ctx context.Context, s *study, t Task) error {
 	}
 	if err != nil {
 		c.Pair, c.Fault = choice.Pair{}, fault.New("sandbox.off", err)
+		log.Printf("trial %d: %s", s.ID, c.Fault.Line())
 		r.notice(c.Fault)
 	}
 	_, now := r.d.Clock()
+	log.Printf("trial %d: comparison of %d and %d after %d passes, %.1f s: %+v", s.ID, t.A, t.B, t.Passes, (now - begin).Seconds(), c.Pair)
 	return r.store.AddComparison(s.ID, c, r.spent((now - begin).Seconds()))
 }
 

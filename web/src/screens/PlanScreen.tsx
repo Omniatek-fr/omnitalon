@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api, type Fault, type Formula, type Plan, type Planned } from "../api.ts";
+import { TrialFault } from "../components/Actions.tsx";
 import { Banner, FaultBanner, Page, Progress, Radios, Tag, Waiting } from "../components/Bits.tsx";
 import Help from "../components/Help.tsx";
 import Icon from "../components/Icon.tsx";
@@ -61,7 +62,7 @@ export default function PlanScreen() {
           <Icon name="play" size={16} />{start.busy ? t("plan.start.busy") : t("plan.start")}</button>
       </>}>
       {open && <Banner tone="info" action={<a className="btn" href={href("trials")}>{t("run.follow")}</a>}>{t("run.elsewhere.block")}</Banner>}
-      {start.fault && <FaultBanner fault={start.fault} action={start.fault.code === "trial.open" ? <a className="btn" href={href("trials")}>{t("run.follow")}</a> : undefined} />}
+      {start.fault && (start.fault.code === "trial.open" ? <FaultBanner fault={start.fault} action={<a className="btn" href={href("trials")}>{t("run.follow")}</a>} /> : <TrialFault fault={start.fault} />)}
       {act.fault && <FaultBanner fault={act.fault} />}
       {problems.map((f) => <FaultBanner key={f.code} fault={f} tone="warn" action={ways(f)} />)}
       {p.need.processor && <Banner tone="info" action={<button type="button" className="btn" disabled={act.busy} onClick={() => processor(false)}>{t("plan.useCard")}</button>}>{t("plan.onProcessor")}</Banner>}
