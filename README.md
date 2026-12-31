@@ -26,7 +26,8 @@ What has been tried for real with the versions up to 0.1.0-beta.3, and what has 
 | Windows 10 | **Not verified** |
 | Firefox | **Not verified** |
 | Exports to Ollama and LM Studio | **Not verified**: the texts come from their documentation |
-| macOS | **Not supported** |
+| Mac with an Apple chip (M1 or later) | **Not verified**: tried only on the machines of GitHub, waits for reports from real Macs |
+| Mac with an Intel chip | **Not supported** |
 
 If one of the lines that are not verified is your PC, your report is worth a lot: see [Give feedback](#give-feedback).
 
@@ -56,10 +57,49 @@ Downloads are on the [releases page](https://github.com/Omniatek-fr/omnitalon/re
 - **Windows 11 (x64).** Run the installer. It needs no administrator rights. The program is not signed: Windows shows a warning. Compare the checksum of the file with `SHA256SUMS`, then choose *More info*, *Run anyway*. The zip archive needs no installation: open `omnitalonw.exe`.
   - **If Smart App Control is on** (Windows Security, App & browser control), Windows blocks unsigned programs without a way around it. It decides file by file. On our test machine it blocked the installer, `omnitalonw.exe` and the `omnitalon.exe` of this release, although it had accepted earlier builds of the same program. You can try `omnitalon.exe` from the zip archive; if it stays blocked, this beta cannot run on that PC. Do not turn the protection off for Omnitalon: some versions of Windows cannot turn it on again.
 - **Linux (x64, glibc 2.34 or later).** Unpack the archive and run `./install.sh`, as your own user.
+- **Mac with an Apple chip (M1 or later, macOS 13.3 or later).** See [On a Mac](#on-a-mac).
 
 To look around without downloading any model: `omnitalon --demo`.
 
 Uninstalling asks whether to keep the downloaded models. Files that Omnitalon did not create are never deleted.
+
+### On a Mac
+
+The program is free of charge and has no paid Apple signature. macOS blocks such a program when a browser downloaded it, and lets it run when the Terminal did: the first way is the shortest.
+
+**With the Terminal.** Open *Terminal* (press Command and Space, type `Terminal`, press Return), paste this line and press Return:
+
+```sh
+(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.4/omnitalon-0.1.0-beta.4-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
+```
+
+It downloads the archive, checks its files, copies Omnitalon into the *Applications* folder of your account and opens it in your browser. No password is asked. Next time, open Omnitalon with Spotlight (Command and Space, then `Omnitalon`). The same line, taken from the page of a later version, updates it.
+
+**With the Finder**, on macOS 15 and later:
+
+1. Download `omnitalon-<version>-macos-arm64.tar.gz` from the [releases page](https://github.com/Omniatek-fr/omnitalon/releases) and double-click it in *Downloads*. A folder appears.
+2. Drag *Omnitalon* from this folder to *Applications*, before you open it.
+3. Open it. macOS says that it cannot check it: choose *Done*, not *Move to Trash*.
+4. Open *System Settings*, *Privacy & Security*, and scroll down to *Security*. Next to the line about Omnitalon, choose *Open Anyway*. This button stays about one hour after step 3.
+5. Confirm with *Open Anyway* and your password. macOS does not ask again.
+
+Omnitalon has no window and no icon in the Dock: it is a page of your browser. *Settings*, *Stop Omnitalon* stops it; it also stops by itself after ten minutes without use.
+
+**Send the diagnostic file.** If something fails, or to say that everything works: in Omnitalon, open *Settings*, then *Diagnostic file*. You see the text before you send it. If the page does not open, paste this in the Terminal:
+
+```sh
+~/.local/bin/omnitalon report
+```
+
+After an installation with the Finder, the command is `/Applications/Omnitalon.app/Contents/MacOS/omnitalon report`.
+
+**Uninstall.** Paste this in the Terminal. It asks whether to keep the models:
+
+```sh
+sh ~/Applications/Omnitalon.app/Contents/Resources/uninstall.sh
+```
+
+After an installation with the Finder, remove the `~` at the beginning of the path. The application in the Trash alone would leave its data and its models on the disk.
 
 ## What it contacts
 
@@ -80,7 +120,7 @@ Code written by the models under test runs in WebAssembly, in a separate process
 - The questions measure conversation, instructions, summaries, languages, extraction, long documents, code, tools, reasoning and general knowledge, in French or in English. They do not measure creative writing, role play or images.
 - With 60 questions, the margin is about 9 points around 85 %. Two models within the margin are shown as tied.
 - Close games and videos during a trial: another program that uses the card changes the measures.
-- One engine for now, llama.cpp. macOS is not supported.
+- One engine for now, llama.cpp. It has no version for Macs with an Intel chip.
 
 ## Give feedback
 

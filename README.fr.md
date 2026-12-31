@@ -26,7 +26,8 @@ Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.
 | Windows 10 | **Non vérifié** |
 | Firefox | **Non vérifié** |
 | Exports vers Ollama et LM Studio | **Non vérifié** : les textes viennent de leur documentation |
-| macOS | **Non géré** |
+| Mac à puce Apple (M1 ou plus récent) | **Non vérifié** : essayé seulement sur les machines de GitHub, attend les retours de vrais Mac |
+| Mac à puce Intel | **Non géré** |
 
 Si une des lignes non vérifiées est ton PC, ton retour compte beaucoup : voir [Donner ton avis](#donner-ton-avis).
 
@@ -56,10 +57,49 @@ Les téléchargements sont sur la [page des versions](https://github.com/Omniate
 - **Windows 11 (x64).** Lance l'installeur. Il ne demande pas de droits d'administrateur. Le programme n'est pas signé : Windows affiche un avertissement. Compare l'empreinte du fichier avec `SHA256SUMS`, puis choisis *Informations complémentaires*, *Exécuter quand même*. L'archive zip se passe d'installation : ouvre `omnitalonw.exe`.
   - **Si le Contrôle intelligent des applications est activé** (Sécurité Windows, Contrôle des applications et du navigateur), Windows bloque les programmes non signés, sans moyen de passer outre. Il décide fichier par fichier. Sur notre machine d'essai, il a bloqué l'installeur, `omnitalonw.exe` et le `omnitalon.exe` de cette version, alors qu'il avait accepté des versions précédentes du même programme. Tu peux essayer `omnitalon.exe` de l'archive zip ; s'il reste bloqué, cette bêta ne peut pas tourner sur ce PC. Ne coupe pas cette protection pour Omnitalon : certaines versions de Windows ne permettent pas de la réactiver.
 - **Linux (x64, glibc 2.34 ou plus récente).** Décompresse l'archive et lance `./install.sh`, avec ton propre compte.
+- **Mac à puce Apple (M1 ou plus récent, macOS 13.3 ou plus récent).** Voir [Sur un Mac](#sur-un-mac).
 
 Pour visiter sans télécharger de modèle : `omnitalon --demo`.
 
 La désinstallation demande si les modèles téléchargés restent. Les fichiers qu'Omnitalon n'a pas créés ne sont jamais effacés.
+
+### Sur un Mac
+
+Le programme est gratuit et n'a pas la signature payante d'Apple. macOS bloque un tel programme quand un navigateur l'a téléchargé, et le laisse tourner quand c'est le Terminal : la première voie est la plus courte.
+
+**Avec le Terminal.** Ouvre *Terminal* (touches Commande et Espace, tape `Terminal`, puis Entrée), colle cette ligne et appuie sur Entrée :
+
+```sh
+(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.4/omnitalon-0.1.0-beta.4-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
+```
+
+Elle télécharge l'archive, contrôle ses fichiers, copie Omnitalon dans le dossier *Applications* de ton compte et l'ouvre dans ton navigateur. Aucun mot de passe n'est demandé. Ensuite, ouvre Omnitalon avec Spotlight (Commande et Espace, puis `Omnitalon`). La même ligne, prise sur la page d'une version suivante, le met à jour.
+
+**Avec le Finder**, sous macOS 15 ou plus récent :
+
+1. Télécharge `omnitalon-<version>-macos-arm64.tar.gz` depuis la [page des versions](https://github.com/Omniatek-fr/omnitalon/releases) et double-clique dessus dans *Téléchargements*. Un dossier apparaît.
+2. Glisse *Omnitalon* de ce dossier vers *Applications*, avant de l'ouvrir.
+3. Ouvre-le. macOS dit qu'il ne peut pas le vérifier : choisis *Terminé*, pas *Placer dans la corbeille*.
+4. Ouvre *Réglages Système*, *Confidentialité et sécurité*, et descends jusqu'à *Sécurité*. À côté de la ligne sur Omnitalon, choisis *Ouvrir quand même*. Ce bouton reste environ une heure après l'étape 3.
+5. Confirme avec *Ouvrir quand même* et ton mot de passe. macOS ne redemande plus.
+
+Omnitalon n'a ni fenêtre ni icône dans le Dock : c'est une page de ton navigateur. *Réglages*, *Arrêter Omnitalon* l'arrête ; il s'arrête aussi tout seul après dix minutes sans utilisation.
+
+**Envoyer le fichier de diagnostic.** Si quelque chose échoue, ou pour dire que tout marche : dans Omnitalon, ouvre *Réglages*, puis *Fichier de diagnostic*. Tu vois le texte avant de l'envoyer. Si la page ne s'ouvre pas, colle ceci dans le Terminal :
+
+```sh
+~/.local/bin/omnitalon report
+```
+
+Après une installation avec le Finder, la commande est `/Applications/Omnitalon.app/Contents/MacOS/omnitalon report`.
+
+**Désinstaller.** Colle ceci dans le Terminal. Il demande si les modèles restent :
+
+```sh
+sh ~/Applications/Omnitalon.app/Contents/Resources/uninstall.sh
+```
+
+Après une installation avec le Finder, enlève le `~` au début du chemin. Mettre seulement l'application à la corbeille laisserait ses données et ses modèles sur le disque.
 
 ## Ce qu'il contacte
 
@@ -80,7 +120,7 @@ Le code écrit par les modèles testés s'exécute en WebAssembly, dans un proce
 - Les questions mesurent la conversation, les consignes, les résumés, les langues, l'extraction, les longs documents, le code, les outils, le raisonnement et les connaissances, en français ou en anglais. L'écriture créative, le jeu de rôle et les images ne sont pas mesurés.
 - Avec 60 questions, la marge est d'environ 9 points autour de 85 %. Deux modèles dans la marge sont affichés à égalité.
 - Ferme les jeux et les vidéos pendant un essai : un autre programme qui utilise la carte change les mesures.
-- Un seul moteur pour l'instant, llama.cpp. macOS n'est pas géré.
+- Un seul moteur pour l'instant, llama.cpp. Il n'a pas de version pour les Mac à puce Intel.
 
 ## Donner ton avis
 

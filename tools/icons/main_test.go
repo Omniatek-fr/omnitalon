@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestTheLogoBecomesAnIcoAndPNGs(t *testing.T) {
+func TestTheLogoBecomesIconsAndPNGs(t *testing.T) {
 	out := t.TempDir()
 	if err := run("../../installer/assets/omnitalon.svg", out); err != nil {
 		t.Fatal(err)
@@ -34,5 +34,23 @@ func TestTheLogoBecomesAnIcoAndPNGs(t *testing.T) {
 	}
 	if r, g, b, _ := img.At(128, 90).RGBA(); r>>8 != 0xeb || g>>8 != 0x68 || b>>8 != 0x34 {
 		t.Fatalf("notch colour %x %x %x", r>>8, g>>8, b>>8)
+	}
+
+	// The .icns: every length leads to the next entry, up to the end, and each entry is a PNG of its size.
+	icns, err := os.ReadFile(filepath.Join(out, "omnitalon.icns"))
+	if err != nil || string(icns[:4]) != "icns" || int(binary.BigEndian.Uint32(icns[4:])) != len(icns) {
+		t.Fatalf("not an icns: %v", err)
+	}
+	rest := icns[8:]
+	for _, want := range icnsTypes {
+		n := binary.BigEndian.Uint32(rest[4:])
+		config, err := png.DecodeConfig(bytes.NewReader(rest[8:n]))
+		if err != nil || string(rest[:4]) != want.name || config.Width != want.px {
+			t.Fatalf("%s: %q %d %v", want.name, rest[:4], config.Width, err)
+		}
+		rest = rest[n:]
+	}
+	if len(rest) != 0 {
+		t.Fatalf("%d bytes after the last entry", len(rest))
 	}
 }
