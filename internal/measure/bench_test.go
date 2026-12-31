@@ -18,12 +18,16 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/chat"
 	"github.com/Omniatek-fr/omnitalon/internal/choice"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/hardware"
 	"github.com/Omniatek-fr/omnitalon/internal/sandbox"
 	"github.com/Omniatek-fr/omnitalon/internal/scoring"
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
 	if len(os.Args) == 2 && os.Args[1] == "sandbox-child" {
 		os.Exit(sandbox.ChildMain(os.Stdin, os.Stdout))
 	}

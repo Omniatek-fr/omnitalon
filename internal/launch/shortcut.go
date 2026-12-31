@@ -17,7 +17,7 @@ type Shortcut struct {
 	Name    string   // of the model; the file is "Omnitalon - <Name>"
 	Program string   // the program to run: see ShortcutProgram
 	Args    []string // see LaunchArgs
-	Icon    string   // an .ico on Windows, a .png on Linux; may be empty
+	Icon    string   // an .ico on Windows, a .png on Linux, an .icns on macOS; may be empty
 	Dir     string   // where to write; empty: the desktop of the user
 }
 

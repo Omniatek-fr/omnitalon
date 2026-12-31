@@ -1,8 +1,11 @@
+//go:build !windows
+
 package llamacpp
 
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,7 +16,7 @@ import (
 
 func gone(pid int) bool {
 	for range 40 {
-		if st, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat"); err != nil || strings.Contains(string(st), ") Z ") {
+		if st, err := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output(); err != nil || strings.HasPrefix(string(st), "Z") {
 			return true
 		}
 		time.Sleep(50 * time.Millisecond)

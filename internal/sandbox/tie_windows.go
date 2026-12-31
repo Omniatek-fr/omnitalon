@@ -48,8 +48,9 @@ var (
 	procAssignJob = kernel32.NewProc("AssignProcessToJobObject")
 )
 
-func tieBefore(cmd *exec.Cmd) {
+func tieBefore(cmd *exec.Cmd) (untie func(), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
+	return func() {}, nil
 }
 
 // tieAfter puts the child in its Job and returns the function that kills it.

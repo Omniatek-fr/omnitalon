@@ -1,8 +1,10 @@
+//go:build !windows
+
 package sandbox
 
 import "syscall"
 
-// Pages without any right do not count in RLIMIT_DATA, writable ones do.
+// Linux: pages without any right do not count in RLIMIT_DATA, writable ones do. macOS counts the pages that were written.
 
 func reserveMemory(size int) ([]byte, error) {
 	return syscall.Mmap(-1, 0, size, syscall.PROT_NONE, syscall.MAP_PRIVATE|syscall.MAP_ANON)

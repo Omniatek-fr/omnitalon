@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/sandbox"
 )
 
@@ -23,6 +24,9 @@ import (
 var cacheDir string
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
 	if len(os.Args) == 2 && os.Args[1] == "sandbox-child" {
 		os.Exit(sandbox.ChildMain(mortal(os.Stdin), os.Stdout))
 	}

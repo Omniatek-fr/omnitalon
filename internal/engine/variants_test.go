@@ -25,6 +25,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/engine/fetch"
 	"github.com/Omniatek-fr/omnitalon/internal/engine/llamacpp"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/hardware"
 )
 
@@ -415,6 +416,9 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
 	code := m.Run()
 	if fakePath != "" {
 		os.RemoveAll(filepath.Dir(fakePath))

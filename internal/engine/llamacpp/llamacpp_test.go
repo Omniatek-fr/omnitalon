@@ -17,9 +17,18 @@ import (
 	"time"
 
 	"github.com/Omniatek-fr/omnitalon/internal/engine/proto"
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 )
 
 const fullHelp = "--flash-attn --cache-ram --fit --reasoning [on|off|auto]"
+
+// TestMain also plays the guard of the engines, on macOS.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
+	os.Exit(m.Run())
+}
 
 func job() proto.Job {
 	return proto.Job{ID: "j", Engine: proto.Engine{Kind: "llamacpp", ServerPath: "srv"}, Model: proto.Model{Path: "m.gguf"},

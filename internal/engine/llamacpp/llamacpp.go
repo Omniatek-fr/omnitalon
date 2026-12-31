@@ -151,7 +151,7 @@ type Server struct {
 	release     func()        // releases what tree holds (nil: nothing)
 
 	mu     sync.Mutex
-	reaped bool // Linux: the process number may already belong to another program
+	reaped bool // Linux and macOS: the process number, or the one of the group, may already belong to another program
 }
 
 // Fault codes of a start that failed.
@@ -238,7 +238,6 @@ func ending(state *os.ProcessState) *exitError {
 
 // launch starts a program tied to ours: it dies with it. end is called when the program is over.
 func launch(cmd *exec.Cmd, end func()) (*Server, error) {
-	tieBefore(cmd)
 	s := &Server{cmd: cmd, exited: make(chan struct{})}
 	started := make(chan error, 1)
 	go func() {
@@ -246,12 +245,18 @@ func launch(cmd *exec.Cmd, end func()) (*Server, error) {
 		runtime.LockOSThread()
 		defer close(s.exited)
 		defer end()
+		untie, err := tieBefore(cmd)
+		if err != nil {
+			started <- fmt.Errorf("cannot tie the engine to the program: %w", err)
+			return
+		}
+		defer untie()
 		if err := cmd.Start(); err != nil {
 			started <- fmt.Errorf("cannot start: %w", err)
 			return
 		}
 		// The tie is made before reap, which releases the process number: another program could carry it afterwards.
-		err := tieAfter(cmd)
+		err = tieAfter(cmd)
 		if err != nil {
 			cmd.Process.Kill()
 			err = fmt.Errorf("cannot tie the engine to the program: %w", err)

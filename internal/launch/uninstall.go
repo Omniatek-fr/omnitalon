@@ -54,8 +54,19 @@ func (p Plan) Apply(models string) Result {
 			r.Kept = append(r.Kept, path)
 		}
 	}
+	rmAll := func(path string) {
+		if os.RemoveAll(path) == nil {
+			r.Removed = append(r.Removed, path)
+		} else {
+			r.Kept = append(r.Kept, path)
+		}
+	}
 	for _, s := range p.Shortcuts {
-		rm(s)
+		if ownedBundle(s) { // macOS: a folder
+			rmAll(s)
+		} else {
+			rm(s)
+		}
 	}
 	if models == DeleteModels {
 		for _, o := range p.Models {
@@ -95,11 +106,7 @@ func (p Plan) Apply(models string) Result {
 		case st.IsDir() && !owned(path):
 			r.Kept = append(r.Kept, path)
 		case st.IsDir():
-			if os.RemoveAll(path) == nil {
-				r.Removed = append(r.Removed, path)
-			} else {
-				r.Kept = append(r.Kept, path)
-			}
+			rmAll(path)
 		default:
 			rm(path)
 		}

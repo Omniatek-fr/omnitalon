@@ -11,12 +11,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 )
 
 // cacheDir is shared by the tests: compiling CPython is by far their slowest step.
 var cacheDir string
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
 	if os.Getenv(childEnv) == "1" {
 		if text, err := os.ReadFile(RefuseFile); err == nil { // in the working folder
 			limit, _ := strconv.Atoi(string(text))

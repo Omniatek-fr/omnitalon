@@ -7,8 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/sandbox"
 )
+
+// TestMain also plays the guard of the sandbox, on macOS.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
+	os.Exit(m.Run())
+}
 
 func report() Report {
 	return Report{Version: "0.0.1", OS: "test", CPU: "test", Checks: []Check{
