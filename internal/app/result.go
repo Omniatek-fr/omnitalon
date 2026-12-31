@@ -155,8 +155,11 @@ func (a *App) Shortcut(_ context.Context, id int64) (string, error) {
 // icon finds the image that came with the program.
 func icon(program string) string {
 	names := []string{"omnitalon-256.png", "omnitalon.svg"}
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		names = []string{"omnitalon.ico"}
+	case "darwin":
+		names = []string{"../Resources/omnitalon.icns"} // of Omnitalon.app
 	}
 	for _, name := range names {
 		path := filepath.Join(filepath.Dir(program), name)

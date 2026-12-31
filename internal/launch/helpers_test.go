@@ -4,8 +4,17 @@ import (
 	"os"
 	"testing"
 
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/measure"
 )
+
+// TestMain also plays the guard of the engines, on macOS.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == guard.Command {
+		os.Exit(guard.Main())
+	}
+	os.Exit(m.Run())
+}
 
 func measureConfig(t *testing.T, file string) measure.Config {
 	return measure.Config{ModelID: "m", Files: []string{file}}

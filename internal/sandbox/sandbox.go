@@ -299,7 +299,12 @@ func startProcess(exe string) (*process, error) {
 	go func() {
 		// Linux kills the child when the thread that started it ends: this goroutine keeps that thread until then.
 		runtime.LockOSThread()
-		tieBefore(p.cmd)
+		untie, err := tieBefore(p.cmd)
+		if err != nil {
+			started <- err
+			return
+		}
+		defer untie() // after Wait
 		if err := p.cmd.Start(); err != nil {
 			started <- err
 			return

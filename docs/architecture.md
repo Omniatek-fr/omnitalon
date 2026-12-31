@@ -6,10 +6,10 @@ Omnitalon is one Go program. It serves its interface on 127.0.0.1, runs one engi
 |---|---|---|
 | `fault` | an error as a code and values, translated by the interface | - |
 | `hardware` | cards, memory, disk, programs using a card | `fault` |
-| `engine`, `engine/llamacpp`, `engine/fetch` | pinned llama.cpp variants: download, prove, start, stop | `fault`, `hardware` |
+| `engine`, `engine/llamacpp`, `engine/fetch` | pinned llama.cpp variants: download, prove, start, stop | `fault`, `guard`, `hardware` |
 | `models` | embedded list, downloads, GGUF headers, memory fit | `fault`, `hardware`, `engine/fetch` |
 | `bank` | questions in French and English | `scoring` |
-| `sandbox`, `scoring` | run and score answers in a closed process | - |
+| `sandbox`, `scoring` | run and score answers in a closed process | `guard` |
 | `chat` | client of the chat API of a running model: text, tools, speeds | - |
 | `measure` | plays one step on a loaded model. The engine and the bank come through its interfaces | `chat`, `choice`, `fault`, `hardware`, `sandbox`, `scoring` |
 | `choice` | rules: time, triage, finalists, choice, tuning. Pure | - |
@@ -18,6 +18,7 @@ Omnitalon is one Go program. It serves its interface on 127.0.0.1, runs one engi
 | `launch` | the chosen model for real use: start, command, shortcut, exports, clean-up, uninstall | `engine/llamacpp`, `measure`, `api`, `fault`, `hardware` |
 | `share` | texts to share, with private data masked | `api`, `fault`, `hardware` |
 | `words` | the sentences of the interface, for the commands of the terminal. It embeds `web/src/i18n/*.json` | `fault` |
+| `guard` | macOS: a second process of the program that ends the engine and the sandbox when the program is killed | - |
 | `instance` | folders, single instance, browser, sleep | `fault` |
 | `api` | JSON types of the interface | types only |
 | `server` | HTTP server, guard, events, embedded interface | `api`, `fault` |
@@ -40,6 +41,12 @@ Omnitalon is one Go program. It serves its interface on 127.0.0.1, runs one engi
 
 A step that was interrupted is not written: it is played again. A failure of the program or of the PC never counts against a model. A configuration that kills its engine twice before any step is put aside.
 
+## When the program is killed
+
+The engine and the sandbox die with the program. Windows does it with a Job, Linux with `Pdeathsig`. macOS has neither: for each of them the program first starts a guard, which is the program itself with a hidden command. The guard leads a process group and blocks on a pipe that only the program holds; the engine starts inside that group. When the pipe closes, the guard kills the group. A normal stop kills the group too, then releases its number.
+
+macOS does not limit the memory of a process either (`RLIMIT_DATA` counts the whole address space there): the child of the sandbox watches its own footprint and ends above 1 GiB.
+
 ## Local server
 
 Listens on 127.0.0.1, ports 21100 to 21109; the launched model uses 21110 to 21119; trials use 21200 to 21999.
@@ -54,7 +61,7 @@ Listens on 127.0.0.1, ports 21100 to 21109; the launched model uses 21110 to 211
 
 ## Files of the program
 
-Everything is in one folder (`%LOCALAPPDATA%\Omnitalon`, `~/.local/share/omnitalon`, or `--data`).
+Everything is in one folder (`%LOCALAPPDATA%\Omnitalon`, `~/.local/share/omnitalon`, `~/Library/Application Support/Omnitalon`, or `--data`).
 
 | Name | Content |
 |---|---|
@@ -76,7 +83,7 @@ Only the hosts of `app.hosts` are contacted, to download, and only from the plan
 
 ## Commands
 
-`omnitalon` (`--demo`, `--port`, `--no-browser`, `--data`), `launch --trial N`, `stop`, `try`, `diag`, `uninstall --models keep|delete`, `proof`, `bank-check`, `version`. Hidden, started by the program or by its trials: `sandbox-child`, `hold-sandbox`, `hold-engine`. For developers, `OMNITALON_ENGINE_ARGS` adds options to every start of llama-server in a trial.
+`omnitalon` (`--demo`, `--port`, `--no-browser`, `--data`), `launch --trial N`, `stop`, `try`, `diag`, `uninstall --models keep|delete`, `proof`, `bank-check`, `version`. Hidden, started by the program or by its trials: `sandbox-child`, `guard`, `hold-sandbox`, `hold-engine`. For developers, `OMNITALON_ENGINE_ARGS` adds options to every start of llama-server in a trial.
 
 ## API
 

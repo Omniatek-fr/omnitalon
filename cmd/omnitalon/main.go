@@ -15,6 +15,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/engine"
 	"github.com/Omniatek-fr/omnitalon/internal/engine/llamacpp"
 	"github.com/Omniatek-fr/omnitalon/internal/engine/proto"
+	"github.com/Omniatek-fr/omnitalon/internal/guard"
 	"github.com/Omniatek-fr/omnitalon/internal/proof"
 	"github.com/Omniatek-fr/omnitalon/internal/sandbox"
 )
@@ -46,6 +47,8 @@ func main() {
 		fmt.Print(helpText())
 	case "sandbox-child": // started by the program itself
 		os.Exit(sandbox.ChildMain(os.Stdin, os.Stdout))
+	case guard.Command: // started by the program itself on macOS, to end the engine and the sandbox if it is killed
+		os.Exit(guard.Main())
 	case "proof":
 		os.Exit(runProof(os.Args[2:]))
 	case "diag":

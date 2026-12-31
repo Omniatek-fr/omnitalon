@@ -70,8 +70,9 @@ func killOnCloseJob() (uintptr, error) {
 	return jobHandle, jobErr
 }
 
-func tieBefore(cmd *exec.Cmd) {
+func tieBefore(cmd *exec.Cmd) (untie func(), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
+	return func() {}, nil
 }
 
 // tieAfter and treeOf look the engine up by its number: they are called before reap, while Go keeps the program open and
