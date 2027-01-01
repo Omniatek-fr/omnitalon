@@ -108,6 +108,7 @@ export const SCENARIOS = {
   "plan-express": { screen: "plan", need: { ...NEED, formula: "express" }, plan: plan({ need: { ...NEED, formula: "express" }, models: [planned(Q9, "card", 118), planned(Q35, "spill", 290, { spare: true }), planned(Q4, "card", 58, { on_disk: true, spare: true })], room: { need_mib: 5.3 * GB, free_mib: 214 * GB } }) },
   "plan-processor": { screen: "plan", need: { ...NEED, processor: true }, plan: plan({ need: { ...NEED, processor: true }, models: [planned(Q4, "ram", 58)], room: { need_mib: 2.6 * GB, free_mib: 214 * GB } }) },
   "no-room": { screen: "plan", need: NEED, plan: plan({ room: { need_mib: 18.4 * GB, free_mib: 11.2 * GB }, problems: [{ code: "disk.room" }] }) },
+  "disk-gone": { screen: "plan", need: NEED, settings: { lang: "", folder: "E:\\modeles", check_updates: true }, plan: plan({ room: { need_mib: 18.4 * GB, free_mib: -1 }, problems: [{ code: "disk.gone" }] }) },
   offline: { screen: "plan", need: NEED, plan: plan({ problems: [{ code: "net.offline" }], models: plan().models.map((m) => ({ ...m, download_s: -1 })) }) },
   "other-tab": { screen: "plan", need: NEED, run: run() },
   engine: { screen: "trials", run: run({ phase: "engine", model: "", done: 0, total: 3, left_s: -1, ranking: [] }), download: { model: "engine", done: 141e6, total: 229711961, bps: 38e6 } },
@@ -131,6 +132,8 @@ export const SCENARIOS = {
   home: { screen: "home", answer: answer(), trials: OLD },
   details: { screen: "details", answer: answer({ need: { ...NEED, shared: true, keep_mib: 2048 }, others: [R2, R3, out(LFM, "model.wrong")] }), trials: OLD },
   settings: { screen: "settings" },
+  "settings-gone": { screen: "settings", settings: { lang: "", folder: "E:\\modeles", check_updates: true }, noPick: true },
+  "settings-pick": { screen: "settings", pickFault: "pick.open" },
   denied: { screen: "", denied: true },
   lost: { screen: "", lost: true },
 };

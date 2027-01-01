@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, type Fault, type Formula, type Plan, type Planned } from "../api.ts";
 import { TrialFault } from "../components/Actions.tsx";
+import { useBrowse } from "../components/Browse.tsx";
 import { Banner, FaultBanner, Page, Progress, Radios, Tag, Waiting } from "../components/Bits.tsx";
 import Help from "../components/Help.tsx";
 import Icon from "../components/Icon.tsx";
@@ -19,7 +20,7 @@ export function planTime(plan: Plan): { test: number; download: number; known: b
 }
 
 export default function PlanScreen() {
-  const { i18n, learn, setPC } = useApp();
+  const { i18n, learn, setPC, settings } = useApp();
   const { t, n, dur, size, num, list } = i18n;
   const run = useStore((s) => s.run);
   const plan = useLoad(api.plan);
@@ -44,6 +45,10 @@ export default function PlanScreen() {
   const reread = () => act.run(async () => { setPC(await api.readPC()); await plan.reload(); });
   /** What helps against a problem: only the ways that work are offered. */
   const ways = (f: Fault) => f.code === "net.offline" ? <button type="button" className="btn" onClick={plan.reload}><Icon name="reload" size={16} />{t("common.retry")}</button>
+    : f.code === "disk.gone" || f.code === "disk.room" ? <div className="row">
+      {f.code === "disk.gone" && <button type="button" className="btn" disabled={act.busy} onClick={reread}><Icon name="reload" size={16} />{t("common.retry")}</button>}
+      <a className="btn" href={href("settings", { from: "plan" })}>{t("plan.folder.change")}</a>
+    </div>
     : f.code === "card.busy" || f.code === "plan.empty" ? <div className="row">
       {f.code === "card.busy" && <button type="button" className="btn" disabled={act.busy} onClick={reread}><Icon name="reload" size={16} />{t("pc.reread")}</button>}
       {f.params?.processor === true && <button type="button" className="btn" disabled={act.busy} onClick={() => processor(true)}>{t("plan.useProcessor")}</button>}
@@ -80,11 +85,12 @@ export default function PlanScreen() {
         {kept.length > 0 && (
           <div className="room">
             <Progress done={p.room.need_mib} total={p.room.free_mib} label={t("pc.disk")} />
-            <span className="small">{p.room.need_mib > 0 ? t("plan.room", { a: size(p.room.need_mib), b: p.room.free_mib < 0 ? t("common.unknown") : size(p.room.free_mib) }) : t("plan.room.none")}
+            <span className="small">{p.room.need_mib > 0 ? t("plan.room", { x: size(p.room.need_mib) }) : t("plan.room.none")}{p.room.free_mib >= 0 && t("plan.room.free", { x: size(p.room.free_mib) })}
               {short > 0 && <strong className="ko-text"> {t("plan.room.short", { x: size(short) })}</strong>}
               {time.test >= 0 && p.room.need_mib > 0 && <span className="mute"> · {time.known ? t("plan.time.download", { x: dur(time.download) }) : t("plan.time.noSpeed")}</span>}</span>
           </div>
         )}
+        {kept.length > 0 && settings && <p className="small mute where">{t("plan.folder", { x: settings.folder })} · <a href={href("settings", { from: "plan" })}>{t("plan.folder.change")}</a></p>}
         <AddModel onAdded={plan.setData} />
       </section>
     </Page>
@@ -116,15 +122,18 @@ function Row({ m, onFlip }: { m: Planned; onFlip: () => void }) {
 function AddModel({ onAdded }: { onAdded: (p: Plan) => void }) {
   const { i18n: { t } } = useApp();
   const [path, setPath] = useState(""), id = useId();
-  const add = useAction();
+  const add = useAction(), submit = useRef<HTMLButtonElement>(null);
+  const browse = useBrowse("model", path, add, submit, setPath);
   // Windows copies a path between quotes
   const send = (e: FormEvent) => { e.preventDefault(); void add.run(async () => { onAdded(await api.addModel(path.trim().replace(/^"(.*)"$/, "$1"))); setPath(""); }); };
   return (
     <details className="fold"><summary>{t("plan.add")}</summary>
       <form className="add" onSubmit={send}>
         <div className="field"><span><label htmlFor={id}>{t("plan.add.label")}</label> <Help id="gguf" /></span><input id={id} type="text" value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} autoComplete="off" /></div>
-        <button type="submit" className="btn" disabled={add.busy || !path.trim()}><Icon name="plus" size={16} />{t("plan.add.do")}</button>
+        {browse.button}
+        <button ref={submit} type="submit" className="btn" disabled={add.busy || !path.trim()}><Icon name="plus" size={16} />{t("plan.add.do")}</button>
       </form>
+      {browse.note}
       {add.fault && <FaultBanner fault={add.fault} />}
       <p className="small mute">{t("plan.add.hint")}</p>
     </details>

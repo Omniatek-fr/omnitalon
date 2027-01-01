@@ -98,8 +98,13 @@ async function route(st, req, res, path, q, body) {
     case "GET share": return ok({ text: SHARE, url: `https://github.com/Omniatek-fr/omnitalon/issues/new?${new URLSearchParams({ template: `${q.get("kind")}.yml`, details: SHARE })}` });
     case "GET report": await new Promise((r) => setTimeout(r, 600)); return ok({ text: REPORT });
     case "POST report": return ok({ path: "C:\\Users\\moi\\Downloads\\omnitalon-report-2027-01-12-2114.txt" });
+    case "GET folder": { const p = q.get("path") || st.settings.folder, f = { path: p, free_mib: -1, small: false };
+      if (!/^[A-Z]:\\/i.test(p)) return ok({ ...f, fault: { code: "path.wrong", params: { why: "absolute" } } });
+      return ok(/^E/i.test(p) ? { ...f, fault: { code: "disk.gone" } } : /^D/i.test(p) ? { ...f, free_mib: 12.4 * 1024, small: true } : { ...f, free_mib: st.pc.machine.disk_free_mib }); }
+    case "GET pick": return ok({ can: !st.noPick });
+    case "POST pick": await new Promise((r) => setTimeout(r, 1200)); return ok(st.pickFault ? { path: "", fault: { code: st.pickFault } } : { path: body.what === "model" ? "D:\\modeles\\mon-modele-7b.Q4_K_M.gguf" : "D:\\modeles" });
     case "GET settings": return ok(st.settings);
-    case "PUT settings": st.settings = body; return ok(body);
+    case "PUT settings": if (/^E/i.test(body.folder)) return fail(409, "disk.gone"); st.settings = body; return ok(body);
     case "POST quit": res.writeHead(204); return res.end();
     default: return fail(404, "internal");
   }

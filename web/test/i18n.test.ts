@@ -42,7 +42,7 @@ const BUILT: Record<string, readonly string[]> = {
   "run.title.*": [...RUN, "failed"], "run.why.*": RUN, "phase.*": RUN.slice(0, 6), "live.*": ["", "load", "read", "think", "write"],
   "answer.*": ["faster", "fairer"], "answer.where.*": ["card", "spill", "ram"], "shell.*": ["powershell", "cmd", "bash"], "share.title.*": ["card", "problem"],
   "details.tab.*": ["models", "tuning", "families", "conditions"], "trial.state.*": ["done", "running", "paused", "abandoned", "failed"],
-  "variant.*": ["cuda13", "cuda12", "vulkan", "metal", "cpu"], "settings.lang.*": ["auto", "fr", "en"],
+  "variant.*": ["cuda13", "cuda12", "vulkan", "metal", "cpu"], "settings.lang.*": ["auto", "fr", "en"], "pick.title.*": ["folder", "model"],
 };
 // what the engine, the bank or a newer program may name: any value
 const OPEN = ["mac.*", "fault.*", "out.*", "family.*", "help.*.t", "help.*.s", "help.*.m"];

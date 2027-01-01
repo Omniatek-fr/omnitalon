@@ -269,6 +269,7 @@ func TestInputs(t *testing.T) {
 		{"models folder", "PUT", "settings", folder(dir), 200, ""},
 		{"models folder is a file", "PUT", "settings", folder(model), 400, "path.wrong"},
 		{"relative models folder", "PUT", "settings", folder("models"), 400, "path.wrong"},
+		{"unknown choice", "POST", "pick", `{"what":"printer"}`, 400, "request.wrong"},
 		{"unknown need", "PUT", "need", `{"need":"poetry"}`, 400, "request.wrong"},
 		{"unknown field", "PUT", "need", `{"formule":"full"}`, 400, "request.wrong"},
 		{"not JSON", "PUT", "need", `need=chat`, 400, "request.wrong"},
@@ -302,7 +303,7 @@ func TestRoutes(t *testing.T) {
 		"GET pc", "POST pc/read", "GET need", "GET plan", "DELETE plan/models?id=qwen3.5-4b/q4_k_m", "POST plan/models/restore?id=qwen3.5-4b/q4_k_m",
 		"GET run", "POST run/start", "POST run/stop", "POST run/resume", "POST run/abandon", "GET answer", "GET answer?id=1", "GET details?id=1",
 		"GET trials", "POST launch?id=1", "GET launch", "POST launch/stop", "GET command?id=1&shell=cmd", "POST shortcut?id=1",
-		"GET export?id=1&to=ollama", "GET share?id=1&kind=card&lang=fr", "GET report", "POST report", "GET settings",
+		"GET export?id=1&to=ollama", "GET share?id=1&kind=card&lang=fr", "GET report", "POST report", "GET settings", "GET folder", "GET pick",
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		res := s.do(method, "/api/v1/"+path, "")
@@ -384,6 +385,52 @@ func TestEvents(t *testing.T) {
 	}
 	if res := s.do("GET", "/api/v1/events", ""); res.StatusCode != 204 {
 		t.Errorf("one stream too many: %d, a browser would have no connection left", res.StatusCode)
+	}
+}
+
+// The user looks for a folder for longer than any time allowed to a request.
+func TestPick(t *testing.T) {
+	const short = 100 * time.Millisecond
+	s := start(t, servertest.Done, func(s *server.Server) { s.SetTimeouts(short, short, short) }).signIn()
+	s.core.Picks = make(chan string)
+	dir := t.TempDir()
+	photo := filepath.Join(dir, "photo.gguf")
+	if err := os.WriteFile(photo, []byte("PNG"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ what, chosen, path, code string }{
+		{"folder", dir + string(filepath.Separator), dir, ""}, {"folder", "", "", ""}, {"model", photo, "", "path.wrong"},
+	} {
+		res := s.do("POST", "/api/v1/pick", `{"what":"`+c.what+`","start":"","title":"Folder"}`)
+		time.Sleep(5 * short)
+		select {
+		case s.core.Picks <- c.chosen:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the window closed before the user chose")
+		}
+		got := read[api.Picked](t, res)
+		if got.Path != c.path || (got.Fault == nil) != (c.code == "") || got.Fault != nil && got.Fault.Code != c.code {
+			t.Errorf("%s %s: %+v", c.what, c.chosen, got)
+		}
+	}
+
+	closed := make(chan string)
+	go func() { // what reads the next choice is the window of the page that stays
+		closed <- read[api.Picked](t, s.do("POST", "/api/v1/pick", `{"what":"folder","start":"","title":""}`)).Path
+	}()
+	gone := s.do("POST", "/api/v1/pick", `{"what":"folder","start":"","title":""}`)
+	gone.Body.Close()
+	time.Sleep(5 * short)
+	s.core.Picks <- dir
+	if got := <-closed; got != dir {
+		t.Errorf("the window of a page that left is still open, and took %q", got)
+	}
+	s.do("POST", "/api/v1/pick", `{"what":"folder","start":"","title":""}`)
+	s.stop()
+	select {
+	case <-s.ended:
+	case <-time.After(1500 * time.Millisecond): // before the server gives up waiting
+		t.Error("the window keeps the program open")
 	}
 }
 

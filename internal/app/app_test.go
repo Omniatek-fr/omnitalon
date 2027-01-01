@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -193,6 +194,53 @@ func bare(t *testing.T) (*App, models.Offer) {
 	o := models.Offer{ID: "x/q4", Name: "X", Repo: "someone/x", Revision: strings.Repeat("0", 40),
 		Files: []models.File{{Path: "x.gguf", Size: 2, SHA256: strings.Repeat("0", 64), Role: "weights"}}}
 	return &App{dir: t.TempDir(), store: s, offers: []models.Offer{o}, servers: map[string]string{}}, o
+}
+
+// The models go on an external disk that is not plugged in: the plan says so, and nothing is created in its place.
+func TestDiskNotPluggedIn(t *testing.T) {
+	folder := map[string]string{"linux": "/media/omnitalon no such disk/models", "darwin": "/Volumes/omnitalon no such disk/models"}[runtime.GOOS]
+	if folder == "" {
+		t.Skip("no name of a disk is free for sure")
+	}
+	a, o := bare(t)
+	code := func(err error) string {
+		if f := fault.Of(err); f != nil {
+			return f.Code
+		}
+		return ""
+	}
+	if _, err := a.SetSettings(t.Context(), api.Settings{Folder: folder}); code(err) != "disk.gone" {
+		t.Errorf("the setting: %v", err)
+	}
+	if err := a.store.SetSetting(keySettings, api.Settings{Folder: folder}); err != nil { // it was there that day
+		t.Fatal(err)
+	}
+	if f, err := a.Folder(t.Context(), ""); err != nil || f.Path != folder || f.FreeMiB != -1 || f.Fault == nil {
+		t.Errorf("%+v, %v", f, err)
+	}
+	if _, _, err := a.download(t.Context(), o, nil); code(err) != "disk.gone" {
+		t.Errorf("the download: %v", err)
+	}
+	a.pc, a.readAt, a.probed, a.launcher = hardware.Machine{RAMTotalMiB: 32768, RAMFreeMiB: 30000, DiskFreeMiB: -1}, time.Now(), time.Now(), &launch.Launcher{}
+	var err error
+	if a.runner, err = trial.New(a.store, trial.Deps{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetNeed(t.Context(), api.Need{Need: "chat"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := a.Plan(t.Context())
+	if err != nil || !slices.ContainsFunc(p.Problems, func(f fault.Fault) bool { return f.Code == "disk.gone" }) {
+		t.Errorf("the plan: %+v, %v", p, err)
+	}
+}
+
+func TestOneWindowAtATime(t *testing.T) {
+	a := &App{}
+	a.picking.Store(true)
+	if _, err := a.Pick(t.Context(), api.Ask{What: "folder"}); err == nil || fault.Of(err).Code != "pick.open" {
+		t.Error(err)
+	}
 }
 
 // Another program may use the same folder, with the same layout: what it put there is neither replaced nor deleted.

@@ -79,7 +79,7 @@ jobs:
           compression-level: 0
 
       - name: Tests that need a real Windows
-        run: go test -c -o windows-tests/ ./internal/instance ./internal/hardware
+        run: go test -c -o windows-tests/ ./internal/instance ./internal/hardware ./internal/com ./internal/pick
         env:
           GOOS: windows
 
@@ -107,11 +107,11 @@ jobs:
           name: windows-tests
           path: windows-tests
 
-      # The lock between two programs, the reading of the PC.
+      # The lock between two programs, the reading of the PC, COM, the window to choose a folder.
       - name: Windows tests
         shell: pwsh
         run: |
-          foreach ($package in 'instance', 'hardware') {
+          foreach ($package in 'instance', 'hardware', 'com', 'pick') {
             Push-Location "internal/$package"
             & "../../windows-tests/$package.test.exe" '-test.v'
             if ($LASTEXITCODE -ne 0) { throw "$package : exit code $LASTEXITCODE" }

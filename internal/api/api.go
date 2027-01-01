@@ -222,6 +222,27 @@ type Settings struct {
 	CheckUpdates bool   `json:"check_updates"`
 }
 
+// Ask is what the window of the system lets the user choose.
+type Ask struct {
+	What  string `json:"what"`  // "folder" | "model": a .gguf file
+	Start string `json:"start"` // path where the window opens, "" for the one that the system remembers
+	Title string `json:"title"` // in the language of the page
+}
+
+// Picked comes when the window is closed, maybe minutes later: its fault is then here, and the HTTP status is 200.
+type Picked struct {
+	Path  string       `json:"path"` // "" when the user cancels
+	Fault *fault.Fault `json:"fault,omitempty"`
+}
+
+// Folder says what a folder for the models is worth, before it is saved.
+type Folder struct {
+	Path    string       `json:"path"`
+	FreeMiB int          `json:"free_mib"` // of its disk, -1 unknown
+	Small   bool         `json:"small"`    // little room for models
+	Fault   *fault.Fault `json:"fault,omitempty"`
+}
+
 type Trial struct {
 	ID     int64  `json:"id"`
 	At     string `json:"at"`

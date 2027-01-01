@@ -236,6 +236,8 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 		p.Problems = append(p.Problems, *nothing(list, room, query, need))
 	case !kept:
 		problem("plan.empty")
+	case first != nil && gone(a.settings().Folder):
+		problem("disk.gone")
 	case fetch > 0 && m.DiskFreeMiB >= 0 && fetch+models.DiskReserveMiB > m.DiskFreeMiB:
 		problem("disk.room", "need_mib", fetch+models.DiskReserveMiB, "free_mib", m.DiskFreeMiB)
 	}

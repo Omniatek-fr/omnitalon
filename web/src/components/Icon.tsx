@@ -1,6 +1,7 @@
 // One set, drawn in a grid of 24 with a stroke of 1.8 and round ends.
 const PATHS = {
   chat: "M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v7a2.5 2.5 0 01-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 014 13.5zM8 8.5h8M8 11.5h5",
+  folder: "M3.5 6.5h6l2 2.5h9v10h-17z",
   documents: "M7 3.5h7l4 4v13H7zM14 3.5v4h4M10 12h5M10 15.5h5",
   code: "M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14",
   tools: "M5 5h5v5H5zM14 14h5v5h-5zM10 7.5h4a2.5 2.5 0 012.5 2.5v4M7.5 10v4a2.5 2.5 0 002.5 2.5h4",
