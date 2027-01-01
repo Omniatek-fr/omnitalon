@@ -14,7 +14,7 @@ You need no knowledge of engines, quantization or command lines. Every figure an
 
 ## State of the beta
 
-What has been tried for real with the versions up to 0.1.0-beta.3, and what has not:
+What has been tried for real with the versions up to 0.1.0-beta.5, and what has not:
 
 | | State |
 |---|---|
@@ -26,7 +26,7 @@ What has been tried for real with the versions up to 0.1.0-beta.3, and what has 
 | Windows 10 | **Not verified** |
 | Firefox | **Not verified** |
 | Exports to Ollama and LM Studio | **Not verified**: the texts come from their documentation |
-| Mac with an Apple chip (M1 or later) | **Not verified**: tried only on the machines of GitHub, waits for reports from real Macs |
+| Mac with an Apple chip (M1 or later) | **Partly verified**: installed and opened on a real Mac (M5 Pro, macOS 27.3); trials only on the machines of GitHub, without the graphics chip |
 | Mac with an Intel chip | **Not supported** |
 
 If one of the lines that are not verified is your PC, your report is worth a lot: see [Give feedback](#give-feedback).
@@ -72,7 +72,7 @@ The program is free of charge and has no paid Apple signature. macOS blocks such
 **With the Terminal.** Open *Terminal* (press Command and Space, type `Terminal`, press Return), paste this line and press Return:
 
 ```sh
-(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.4/omnitalon-0.1.0-beta.4-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
+(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.5/omnitalon-0.1.0-beta.5-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
 ```
 
 It downloads the archive, checks its files, copies Omnitalon into the *Applications* folder of your account and opens it in your browser. No password is asked. Next time, open Omnitalon with Spotlight (Command and Space, then `Omnitalon`). The same line, taken from the page of a later version, updates it.
@@ -169,7 +169,7 @@ Aucune connaissance des moteurs, de la compression ou des lignes de commande n'e
 
 ## État de la bêta
 
-Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.3, et ce qui ne l'est pas :
+Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.5, et ce qui ne l'est pas :
 
 | | État |
 |---|---|
@@ -181,7 +181,7 @@ Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.
 | Windows 10 | **Non vérifié** |
 | Firefox | **Non vérifié** |
 | Exports vers Ollama et LM Studio | **Non vérifié** : les textes viennent de leur documentation |
-| Mac à puce Apple (M1 ou plus récent) | **Non vérifié** : essayé seulement sur les machines de GitHub, attend les retours de vrais Mac |
+| Mac à puce Apple (M1 ou plus récent) | **Vérifié en partie** : installé et ouvert sur un vrai Mac (M5 Pro, macOS 27.3) ; essais seulement sur les machines de GitHub, sans la puce graphique |
 | Mac à puce Intel | **Non géré** |
 
 Si une des lignes non vérifiées est ton PC, ton retour compte beaucoup : voir [Donner ton avis](#donner-ton-avis).
@@ -227,7 +227,7 @@ Le programme est gratuit et n'a pas la signature payante d'Apple. macOS bloque u
 **Avec le Terminal.** Ouvre *Terminal* (touches Commande et Espace, tape `Terminal`, puis Entrée), colle cette ligne et appuie sur Entrée :
 
 ```sh
-(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.4/omnitalon-0.1.0-beta.4-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
+(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.5/omnitalon-0.1.0-beta.5-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
 ```
 
 Elle télécharge l'archive, contrôle ses fichiers, copie Omnitalon dans le dossier *Applications* de ton compte et l'ouvre dans ton navigateur. Aucun mot de passe n'est demandé. Ensuite, ouvre Omnitalon avec Spotlight (Commande et Espace, puis `Omnitalon`). La même ligne, prise sur la page d'une version suivante, le met à jour.
