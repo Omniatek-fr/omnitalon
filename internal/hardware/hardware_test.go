@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -249,6 +252,36 @@ func TestSampleIsNotRepeatedWithinTwoSeconds(t *testing.T) {
 	}
 	if first.Cards == nil || first.Programs == nil || first.RAMTotalMiB <= 0 || first.DiskFreeMiB != -1 {
 		t.Errorf("%+v", first)
+	}
+}
+
+func TestMountPoint(t *testing.T) {
+	for _, c := range []struct{ goos, dir, want string }{
+		{"darwin", "/Volumes/Disque 2/models", "/Volumes/Disque 2"},
+		{"darwin", "/Users/someone/models", ""},
+		{"linux", "/run/media/someone/USB/models", "/run/media/someone/USB"},
+		{"linux", "/media/someone/USB", "/media/someone/USB"},
+		{"linux", "/media/usb0/models", "/media/usb0"},
+		{"linux", "/mnt/data/models", ""},
+		{"linux", "/home/someone/media/models", ""},
+	} {
+		if got := mountPoint(c.goos, "someone", c.dir); got != c.want {
+			t.Errorf("%s %s: %q, want %q", c.goos, c.dir, got, c.want)
+		}
+	}
+	gone := map[string]string{"darwin": "/Volumes/omnitalon no such disk/models", "linux": "/media/omnitalon no such disk/models"}[runtime.GOOS]
+	if runtime.GOOS == "windows" {
+		for letter := 'B'; letter <= 'Z' && gone == ""; letter++ {
+			if _, err := os.Stat(string(letter) + `:\`); err != nil {
+				gone = string(letter) + `:\models`
+			}
+		}
+	}
+	if free, err := DiskFreeMiB(gone); gone != "" && (!errors.Is(err, ErrUnplugged) || free != -1) {
+		t.Errorf("%s: %d, %v", gone, free, err)
+	}
+	if free, err := DiskFreeMiB(filepath.Join(t.TempDir(), "not", "yet")); err != nil || free <= 0 {
+		t.Errorf("a folder to create: %d, %v", free, err)
 	}
 }
 

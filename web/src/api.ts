@@ -77,6 +77,10 @@ export type Details = {
 export type Launched = { running: boolean; starting?: boolean; model: string; chat_url: string; api_url: string; fault?: Fault };
 export type Export = { text: string; kept: string[] | null; lost: string[] | null };
 export type Settings = { lang: string; folder: string; check_updates: boolean };
+/** What the window of the system lets the user choose. */
+export type Ask = { what: "folder" | "model"; start: string; title: string };
+export type Picked = { path: string; fault?: Fault };
+export type Folder = { path: string; free_mib: number; small: boolean; fault?: Fault };
 export type Trial = { id: number; at: string; state: string; need: Need; winner: string };
 export type Shell = "powershell" | "cmd" | "bash";
 export type Share = { text: string; url: string };
@@ -96,16 +100,16 @@ export class ApiError extends Error {
 let heard: (there: boolean | null) => void = () => {};
 export const onHeard = (f: typeof heard) => { heard = f; };
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/v1/${path}`, {
-      method, credentials: "same-origin",
+      method, credentials: "same-origin", signal,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    heard(false);
+    if (!signal?.aborted) heard(false); // given up by the page itself
     throw new ApiError({ code: "internal" }, 0);
   }
   if (path !== "session") heard(res.status === 401 ? null : true); // see main.tsx
@@ -155,5 +159,13 @@ export const api = {
   saveReport: () => call<{ path: string }>("POST", "report"),
   settings: () => call<Settings>("GET", "settings"),
   setSettings: (s: Settings) => call<Settings | undefined>("PUT", "settings", s),
+  folder: (path?: string) => call<Folder>("GET", `folder${query({ path })}`),
+  canPick: () => call<{ can: boolean }>("GET", "pick"),
+  /** Waits until the user closes the window of the system; "" when it is canceled. */
+  pick: async (ask: Ask, signal: AbortSignal) => {
+    const p = await call<Picked>("POST", "pick", ask, signal);
+    if (p.fault) throw new ApiError(p.fault, 200);
+    return p.path;
+  },
   quit: () => call<void>("POST", "quit"),
 };

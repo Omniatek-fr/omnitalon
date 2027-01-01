@@ -72,6 +72,15 @@ func (d *Demo) PC(context.Context, bool) (api.PC, error) {
 	return pc, err
 }
 
+// Folder looks at the real folder, and gives it the room of the invented disk, as the plan does.
+func (d *Demo) Folder(ctx context.Context, path string) (api.Folder, error) {
+	f, err := d.App.Folder(ctx, path)
+	if f.FreeMiB >= 0 {
+		f.FreeMiB, f.Small = demo.Machine().DiskFreeMiB, false
+	}
+	return f, err
+}
+
 // models lists what the trials pretended to download; ids limits the list when it is not nil.
 func (d *Demo) models(ids []string) ([]api.Present, error) {
 	files, err := d.store.Files()

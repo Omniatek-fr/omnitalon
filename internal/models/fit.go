@@ -25,7 +25,8 @@ const (
 	macReserveMiB  = 1024 // a measure stops below this free memory of the PC: on a Mac, the model takes from the same
 	// DiskReserveMiB is what stays free on the disk after a download.
 	DiskReserveMiB = 5 * 1024
-	windowSlack    = 512 // cells of a sliding window held beyond its size (a batch)
+	DiskSmallMiB   = 20 * 1024 // less free room holds the reserve and two or three models
+	windowSlack    = 512       // cells of a sliding window held beyond its size (a batch)
 )
 
 // Shape is what the context costs for one model, from its attention layers.

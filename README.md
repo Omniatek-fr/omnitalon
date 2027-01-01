@@ -61,6 +61,8 @@ Downloads are on the [releases page](https://github.com/Omniatek-fr/omnitalon/re
 
 To look around without downloading any model: `omnitalon --demo`.
 
+Models take several gigabytes each. To keep them on another disk, open *Settings*, *Models folder*, and choose the folder with *Browse*: its free space is shown before you save. An external disk works as long as it is plugged in. On Linux, the *Browse* button needs `zenity` or `kdialog`; without them, type the path. On a Mac, macOS may ask whether Omnitalon can access the disk.
+
 Uninstalling asks whether to keep the downloaded models. Files that Omnitalon did not create are never deleted.
 
 ### On a Mac
@@ -213,6 +215,8 @@ Les téléchargements sont sur la [page des versions](https://github.com/Omniate
 - **Mac à puce Apple (M1 ou plus récent, macOS 13.3 ou plus récent).** Voir [Sur un Mac](#sur-un-mac).
 
 Pour visiter sans télécharger de modèle : `omnitalon --demo`.
+
+Chaque modèle pèse plusieurs gigaoctets. Pour les ranger sur un autre disque, ouvre *Réglages*, *Dossier des modèles*, et choisis le dossier avec *Parcourir* : sa place libre s'affiche avant que tu enregistres. Un disque externe convient tant qu'il est branché. Sous Linux, le bouton *Parcourir* a besoin de `zenity` ou de `kdialog` ; sans eux, tape le chemin. Sur un Mac, macOS peut demander si Omnitalon a le droit d'accéder au disque.
 
 La désinstallation demande si les modèles téléchargés restent. Les fichiers qu'Omnitalon n'a pas créés ne sont jamais effacés.
 

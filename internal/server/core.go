@@ -54,6 +54,12 @@ type Core interface {
 
 	Settings(ctx context.Context) (api.Settings, error)
 	SetSettings(ctx context.Context, settings api.Settings) (api.Settings, error)
+	// Folder looks at a folder for the models, "" for the one in use. Nothing is written.
+	Folder(ctx context.Context, path string) (api.Folder, error)
+
+	CanPick() bool // a window of the system can open here
+	// Pick opens it and waits for the user. No path: the user canceled. ctx ends with the page that asked, and the window with it.
+	Pick(ctx context.Context, ask api.Ask) (path string, err error)
 }
 
 // Sink receives the changes of a trial. Its methods return at once, whatever the page does, and may be called from any

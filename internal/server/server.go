@@ -322,6 +322,25 @@ func (s *Server) routes() http.Handler {
 		return pathBody{Path: path}, err
 	})
 
+	route("GET", "folder", func(ctx context.Context, r *http.Request) (any, error) {
+		asked := api.Settings{Folder: r.URL.Query().Get("path")}
+		err := checkSettings(&asked)
+		var folder api.Folder
+		if err == nil {
+			folder, err = core.Folder(ctx, asked.Folder)
+		}
+		if f, ok := errors.AsType[*fault.Fault](err); ok { // the user is typing: nothing failed
+			return api.Folder{Path: asked.Folder, FreeMiB: -1, Fault: f}, nil
+		}
+		return folder, err
+	})
+	route("GET", "pick", func(ctx context.Context, r *http.Request) (any, error) {
+		return struct {
+			Can bool `json:"can"`
+		}{core.CanPick()}, nil
+	})
+	mux.HandleFunc("POST "+prefix+"pick", s.pick)
+
 	route("GET", "settings", func(ctx context.Context, r *http.Request) (any, error) { return core.Settings(ctx) })
 	route("PUT", "settings", func(ctx context.Context, r *http.Request) (any, error) {
 		settings, err := decode[api.Settings](r)

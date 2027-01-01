@@ -175,7 +175,7 @@ dt { color: var(--mute); } dd { margin: 0; overflow-wrap: anywhere; } .facts.two
 .model h3 { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; } .model h3 small { font-weight: 400; } .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; max-width: none; margin-top: 2px; } .meta .why { color: var(--ink); font-size: 15px; }
 .model-size { text-align: right; } .model-size .val { display: block; font-size: 18px; font-weight: 650; line-height: 1.2; }
 .room { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 14px 0 10px; } .room .bar { flex: 0 1 220px; }
-.add { display: flex; gap: 10px; align-items: flex-end; max-width: 760px; margin-bottom: 6px; } .add .field { flex: 1; }
+.add { display: flex; gap: 10px; align-items: flex-end; max-width: 760px; margin-bottom: 6px; } .add .field { flex: 1; } .add + [role=status]:empty { display: none; } .where { overflow-wrap: anywhere; max-width: none; margin-bottom: 10px; } .where a { white-space: nowrap; }
 
 /* ---- The trials ---- */
 .phases { display: grid; gap: 16px; } .phases ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; } .phases li { flex: 1; min-width: 0; display: grid; gap: 7px; color: var(--mute); font-size: 14px; }

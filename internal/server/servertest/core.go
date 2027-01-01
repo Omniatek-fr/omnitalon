@@ -42,6 +42,8 @@ type Core struct {
 	halt     chan struct{} // closed to stop the trial in progress
 	trials   []api.Trial   // the last one first
 	launched api.Launched
+
+	Picks chan string // the choices of the user in the window of the system; nil: canceled at once
 }
 
 func New(scene string) *Core {
@@ -535,4 +537,27 @@ func (c *Core) SetSettings(ctx context.Context, settings api.Settings) (api.Sett
 	}
 	c.settings = settings
 	return settings, nil
+}
+
+func (c *Core) Folder(ctx context.Context, path string) (api.Folder, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if path == "" {
+		path = c.settings.Folder
+	}
+	return api.Folder{Path: path, FreeMiB: 214000}, nil
+}
+
+func (c *Core) CanPick() bool { return true }
+
+func (c *Core) Pick(ctx context.Context, ask api.Ask) (string, error) {
+	if c.Picks == nil {
+		return "", nil
+	}
+	select {
+	case path := <-c.Picks:
+		return path, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
 }

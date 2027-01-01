@@ -146,6 +146,9 @@ func (a *App) download(ctx context.Context, o models.Offer, p trial.Progress) (p
 		return nil, false, fault.New("model.missing", nil, "model", o.Name)
 	}
 	folder := a.settings().Folder
+	if gone(folder) {
+		return nil, false, fault.New("disk.gone", nil)
+	}
 	var begun []string
 	if _, err := a.store.Setting(keyDownloads, &begun); err != nil {
 		return nil, false, err
