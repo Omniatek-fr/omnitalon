@@ -94,8 +94,8 @@ A web page never learns a full path, so the program opens the window of the syst
 
 - `POST pick` answers when the user closes the window. Its answer begins at once and a space follows every 15 seconds before the JSON: Safari gives up after one minute without a byte, Firefox after five. What goes wrong once the window is asked for is thus in `Picked.fault`, with the status 200.
 - One window at a time (`pick.open`). It closes when the request ends: the page is closed, reloaded or shows another screen, or the program stops.
-- Nothing is saved. The path goes in the field, and takes the checks of a typed one: then `PUT settings` or `POST plan/models`.
-- `GET folder` gives the free room under the field. Under 20 GiB it is `small`. An external disk that is not plugged in is `disk.gone`, there, in the plan, in a download and when the setting is saved: a letter without a disk on Windows, a folder missing from `/Volumes` on macOS, from `/media` or `/run/media` on Linux.
+- Nothing is saved. The path goes in the field, and takes the checks of a typed one: then `PUT settings` or `POST plan/models`. On a Mac the window lets every file be chosen, since macOS may gray out an extension that it does not know: the checks refuse what is not a model.
+- `GET folder` gives the free room under the field. Under 20 GiB it is `small`. An external disk that is not plugged in is `disk.gone`, there, in the plan, in a download and when the setting is saved: a letter without a disk on Windows, a folder missing from `/Volumes` on macOS, from `/media` or `/run/media` on Linux. The page asks again every 3 seconds until the disk is there.
 - macOS asks the user the first time that a program reads or writes on an external disk, in Documents, in Downloads or on the desktop. Choosing a folder there does not answer for the program in every case: the question may come when the setting is saved, and the page waits. After a refusal nothing asks again; the fault is `path.wrong` (`unwritable` or `unreadable`), and its sentence on a Mac says where to allow Omnitalon. The name in the question is the one of the program that started Omnitalon: Terminal, when it runs there.
 
 ## Plan

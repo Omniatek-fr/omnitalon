@@ -9,19 +9,20 @@ import (
 )
 
 // The texts are arguments, never a part of the script. -128 is what AppleScript gives when the user cancels. osascript brings
-// itself to the front: asking another program to do it would need a permission of macOS.
+// itself to the front: asking another program to do it would need a permission of macOS. Every file can be chosen: "of type"
+// may leave in gray an extension that no installed program declares, and the server checks that the file is a model.
 const script = `on run argv
 	set {theKind, theStart, theTitle} to argv
-	tell current application to activate
+	tell me to activate
 	try
 		if theKind is "folder" and theStart is "" then
 			set theChoice to choose folder with prompt theTitle
 		else if theKind is "folder" then
 			set theChoice to choose folder with prompt theTitle default location (POSIX file theStart)
 		else if theStart is "" then
-			set theChoice to choose file with prompt theTitle of type {"gguf"}
+			set theChoice to choose file with prompt theTitle
 		else
-			set theChoice to choose file with prompt theTitle of type {"gguf"} default location (POSIX file theStart)
+			set theChoice to choose file with prompt theTitle default location (POSIX file theStart)
 		end if
 		return POSIX path of theChoice
 	on error number -128

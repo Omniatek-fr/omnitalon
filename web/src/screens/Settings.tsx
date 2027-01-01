@@ -57,7 +57,13 @@ function Room({ path, saved }: { path: string; saved: string }) {
   const [f, setF] = useState<Folder | null>(null);
   useEffect(() => {
     let here = true;
-    const timer = setTimeout(() => { if (path) api.folder(path).then((x) => { if (here) setF(x); }, () => { if (here) setF(null); }); }, path === saved ? 0 : 400);
+    let timer: ReturnType<typeof setTimeout>;
+    const look = (wait: number) => { timer = setTimeout(() => api.folder(path).then((x) => {
+      if (!here) return;
+      setF(x);
+      if (x.fault?.code === "disk.gone") look(3000); // until it is plugged in
+    }, () => { if (here) setF(null); }), wait); };
+    if (path) look(path === saved ? 0 : 400);
     return () => { here = false; clearTimeout(timer); };
   }, [path, saved]);
   return (

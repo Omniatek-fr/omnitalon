@@ -21,7 +21,7 @@ export function useBrowse(what: Ask["what"], start: string, act: ReturnType<type
   };
   if (!can) return { button: null, note: null };
   return {
-    button: <button type="button" className="btn" disabled={act.busy} onClick={pick}><Icon name="folder" size={16} />{t(open ? "pick.busy" : "pick.browse")}</button>,
+    button: <button type="button" className="btn" disabled={act.busy || open} onClick={pick}><Icon name="folder" size={16} />{t(open ? "pick.busy" : "pick.browse")}</button>,
     note: <p role="status" className="small mute">{open && t("pick.wait")}</p>,
   };
 }
