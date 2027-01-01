@@ -8,27 +8,22 @@ import (
 	"time"
 )
 
-// The texts are arguments, never a part of the script. -128 is what AppleScript gives when the user cancels. osascript brings
-// itself to the front: asking another program to do it would need a permission of macOS. Every file can be chosen: "of type"
-// may leave in gray an extension that no installed program declares, and the server checks that the file is a model.
-const script = `on run argv
-	set {theKind, theStart, theTitle} to argv
-	tell me to activate
-	try
-		if theKind is "folder" and theStart is "" then
-			set theChoice to choose folder with prompt theTitle
-		else if theKind is "folder" then
-			set theChoice to choose folder with prompt theTitle default location (POSIX file theStart)
-		else if theStart is "" then
-			set theChoice to choose file with prompt theTitle
-		else
-			set theChoice to choose file with prompt theTitle default location (POSIX file theStart)
-		end if
-		return POSIX path of theChoice
-	on error number -128
-		return ""
-	end try
-end run`
+// The texts are arguments, never a part of the script. "choose folder" of AppleScript opens its window without the keyboard and
+// with an empty list while the browser is in front: the script opens the panel itself, above the other windows, and needs no
+// permission for that. Every file can be chosen: a filter may leave in gray an extension that no installed program declares,
+// and the server checks that the file is a model. A cancel prints nothing.
+const script = `function run(argv) {
+	ObjC.import("AppKit");
+	const [kind, start, title] = argv, app = $.NSApplication.sharedApplication, panel = $.NSOpenPanel.openPanel;
+	app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+	panel.canChooseDirectories = panel.canCreateDirectories = kind === "folder";
+	panel.canChooseFiles = kind !== "folder";
+	panel.message = $(title);
+	if (start) panel.directoryURL = $.NSURL.fileURLWithPath($(start));
+	panel.level = $.NSModalPanelWindowLevel;
+	app.activateIgnoringOtherApps(true);
+	return panel.runModal == $.NSModalResponseOK ? panel.URL.path.js : "";
+}`
 
 // can is false over SSH: launchd calls "Aqua" the session of a user who sits at the Mac.
 var can = sync.OnceValue(func() bool {
@@ -39,6 +34,6 @@ var can = sync.OnceValue(func() bool {
 })
 
 func open(ctx context.Context, what, start, title string) (string, error) {
-	path, _, _, err := command(ctx, "/usr/bin/osascript", "-e", script, what, start, title)
+	path, _, _, err := command(ctx, "/usr/bin/osascript", "-l", "JavaScript", "-e", script, what, start, title)
 	return path, err
 }
