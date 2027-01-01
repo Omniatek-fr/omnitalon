@@ -36,8 +36,24 @@ type Need struct {
 	Shared   bool   `json:"shared"`    // the PC is used for something else meanwhile
 	Formula  string `json:"formula"`   // "express" | "full" | "night"
 	TestLang string `json:"test_lang"` // "fr" | "en"
+	// KeepMiB is the memory left to the other programs of a shared PC; 0: the one that this PC advises. A trial holds the real one.
+	KeepMiB int `json:"keep_mib"`
 	// Processor leaves the card alone: other programs hold it, or it is too small.
 	Processor bool `json:"processor"`
+}
+
+// Keep is what the user may leave to the other programs of a shared PC.
+type Keep struct {
+	Where      string       `json:"where"` // "card" | "ram": the memory it is taken from; on a Mac "card" is the whole memory
+	AdvisedMiB int          `json:"advised_mib"`
+	Choices    []KeepChoice `json:"choices"` // smallest first, the advised one among them
+}
+
+// KeepChoice is an amount and its effect.
+type KeepChoice struct {
+	KeepMiB int    `json:"keep_mib"`
+	Model   string `json:"model"`    // the biggest of the list that fits whole, "" when none does
+	SizeMiB int    `json:"size_mib"` // of its weights
 }
 
 // Plan is step 3.
@@ -204,6 +220,27 @@ type Settings struct {
 	Lang         string `json:"lang"`   // "" : the browser's
 	Folder       string `json:"folder"` // models
 	CheckUpdates bool   `json:"check_updates"`
+}
+
+// Ask is what the window of the system lets the user choose.
+type Ask struct {
+	What  string `json:"what"`  // "folder" | "model": a .gguf file
+	Start string `json:"start"` // path where the window opens, "" for the one that the system remembers
+	Title string `json:"title"` // in the language of the page
+}
+
+// Picked comes when the window is closed, maybe minutes later: its fault is then here, and the HTTP status is 200.
+type Picked struct {
+	Path  string       `json:"path"` // "" when the user cancels
+	Fault *fault.Fault `json:"fault,omitempty"`
+}
+
+// Folder says what a folder for the models is worth, before it is saved.
+type Folder struct {
+	Path    string       `json:"path"`
+	FreeMiB int          `json:"free_mib"` // of its disk, -1 unknown
+	Small   bool         `json:"small"`    // little room for models
+	Fault   *fault.Fault `json:"fault,omitempty"`
 }
 
 type Trial struct {

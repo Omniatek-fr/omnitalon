@@ -17,6 +17,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/launch"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
 	"github.com/Omniatek-fr/omnitalon/internal/server"
+	"github.com/Omniatek-fr/omnitalon/internal/trial"
 	"github.com/Omniatek-fr/omnitalon/internal/trial/demo"
 )
 
@@ -72,6 +73,15 @@ func (d *Demo) PC(context.Context, bool) (api.PC, error) {
 	return pc, err
 }
 
+// Folder looks at the real folder, and gives it the room of the invented disk, as the plan does.
+func (d *Demo) Folder(ctx context.Context, path string) (api.Folder, error) {
+	f, err := d.App.Folder(ctx, path)
+	if f.FreeMiB >= 0 {
+		f.FreeMiB, f.Small = demo.Machine().DiskFreeMiB, false
+	}
+	return f, err
+}
+
 // models lists what the trials pretended to download; ids limits the list when it is not nil.
 func (d *Demo) models(ids []string) ([]api.Present, error) {
 	files, err := d.store.Files()
@@ -84,6 +94,18 @@ func (d *Demo) models(ids []string) ([]api.Present, error) {
 	return out, err
 }
 
+// fits tells whether an invented model still leaves the amount that the need keeps. The one with experts always overflows.
+func (d *Demo) fits(o models.Offer, need api.Need) bool {
+	m := demo.Machine()
+	need.Processor = false // the invented models are on the card in any case
+	return o.Experts || models.Fits(m, o, ctxOf(api.Need{}), trial.KeepMiB(need, m)).Code != "no"
+}
+
+// Keep does not look at the need, as fits: the cost of the context of an invented model is not known.
+func (d *Demo) Keep(context.Context, api.Need) (api.Keep, error) {
+	return keepOf(demo.Machine(), api.Need{}, d.offers), nil
+}
+
 func (d *Demo) Plan(context.Context) (api.Plan, error) {
 	need, err := d.need()
 	if err != nil {
@@ -93,6 +115,7 @@ func (d *Demo) Plan(context.Context) (api.Plan, error) {
 		return api.Plan{}, fault.New("need.missing", nil)
 	}
 	p := demo.Plan(complete(need, d.settings().Lang))
+	p.Models = slices.DeleteFunc(p.Models, func(x api.Planned) bool { return !d.fits(x.Offer, need) })
 	c := d.changes()
 	for _, f := range d.added(c) {
 		p.Models = append(p.Models, api.Planned{Offer: f.Offer, Fit: "card", NeedMiB: f.Offer.WeightsMiB() + 1500, OnDisk: true, LangOK: true})

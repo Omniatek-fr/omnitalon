@@ -11,12 +11,12 @@ import (
 
 // Query is what the user asked for and what the program runs.
 type Query struct {
-	Need        string // "chat" | "documents" | "code" | "tools" | "reason"
-	Lang        string // language of the tests: "fr" | "en"
-	Ctx         int    // context to start at, in tokens; the caller always sets it (0 counts the cache as 0)
-	KeepVRAMMiB int    // card memory left to other programs
-	Build       int    // build of llama.cpp the program runs: an offer that needs a later one is hidden; the caller always sets it (0 hides every offer with a minimum build)
-	Max         int    // at most this many choices; 0 for all
+	Need    string // "chat" | "documents" | "code" | "tools" | "reason"
+	Lang    string // language of the tests: "fr" | "en"
+	Ctx     int    // context to start at, in tokens; the caller always sets it (0 counts the cache as 0)
+	KeepMiB int    // memory left to the other programs: the function KeepMiB
+	Build   int    // build of llama.cpp the program runs: an offer that needs a later one is hidden; the caller always sets it (0 hides every offer with a minimum build)
+	Max     int    // at most this many choices; 0 for all
 }
 
 // Choice is an offer that runs on this PC.
@@ -125,14 +125,14 @@ func hasLang(o Offer, lang string) bool {
 // that needs a later build of the engine or does not fit is left out, with the same rule as the start. Of one
 // model only one quantization is kept. Models that do not list the test language come after the others.
 func Pick(list []Offer, m hardware.Machine, q Query) []Choice {
-	_, hasCard := cardMiB(m, q.KeepVRAMMiB)
+	_, hasCard := cardMiB(m, q.KeepMiB)
 	byModel := map[string][]Choice{}
 	var keys []string
 	for _, o := range list {
 		if o.MinBuild > q.Build {
 			continue
 		}
-		f := Fits(m, o, q.Ctx, q.KeepVRAMMiB)
+		f := Fits(m, o, q.Ctx, q.KeepMiB)
 		if f.Code != "card" && f.Code != "spill" && f.Code != "ram" {
 			continue
 		}

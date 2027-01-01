@@ -166,3 +166,26 @@ func TestTrialRoundTrip(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A need and a trial written before the amount existed: the need takes the advice of this PC, the trial had 2 GiB.
+func TestNeedWithoutTheAmount(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "o.db"))
+	old := `{"need":"chat","length":"messages","priority":"balanced","shared":true,"formula":"full","test_lang":"fr","processor":false}`
+	if err := s.SetSetting("need", json.RawMessage(old)); err != nil {
+		t.Fatal(err)
+	}
+	var need api.Need
+	if ok, err := s.Setting("need", &need); !ok || err != nil || !need.Shared || need.KeepMiB != 0 {
+		t.Errorf("%+v, %v", need, err)
+	}
+	id, err := s.CreateTrial(Trial{Need: need}, []models.Offer{{ID: "a"}}, 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.exec("UPDATE trial SET need=? WHERE id=?", old, id); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := s.Trial(id); err != nil || w.Need.KeepMiB != 2048 {
+		t.Errorf("%+v, %v", w.Need, err)
+	}
+}

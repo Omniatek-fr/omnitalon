@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Omniatek-fr/omnitalon/internal/api"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
@@ -82,6 +83,9 @@ func checkNeed(n api.Need) error {
 			return wrong(answer.name, nil)
 		}
 	}
+	if n.KeepMiB < 0 {
+		return wrong("keep_mib", nil)
+	}
 	return nil
 }
 
@@ -147,6 +151,18 @@ func modelFile(text string) (string, error) {
 		return "", fault.New("path.wrong", withoutPath(err), "why", "model")
 	}
 	return path, nil
+}
+
+// checkAsk reads what the page wants chosen. A start that is not a path of this PC is left out: the window opens elsewhere.
+func checkAsk(a *api.Ask) error {
+	if a.What != "folder" && a.What != "model" {
+		return wrong("what", nil)
+	}
+	if len(a.Title) > 200 || strings.ContainsFunc(a.Title, unicode.IsControl) {
+		return wrong("title", nil)
+	}
+	a.Start, _ = localPath(a.Start)
+	return nil
 }
 
 // withoutPath keeps the reason alone, for the log: the path holds the name of the user.

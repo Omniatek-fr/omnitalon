@@ -122,6 +122,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .choices.cards .choices-in { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); } .choices.cards .choice { align-items: flex-start; gap: 10px; } .choices.cards .choice input { margin-top: 3px; }
 .choices.inline .choices-in { display: inline-flex; flex-wrap: wrap; } .choices.inline .choice { padding: 7px 13px; gap: 8px; }
 .need-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 24px 36px; align-items: start; } .need-grid .choices.rows .choice { min-height: 68px; }
+.keep { display: grid; gap: 7px; margin-top: 12px; } .keep select { max-width: 260px; }
 
 .switch-line { display: flex; gap: 14px; align-items: flex-start; } .switch-line .tag { margin-left: 6px; } .switch-line p { margin-top: 3px; }
 .switch { flex: none; position: relative; width: 46px; height: 26px; margin-top: 1px; border-radius: 999px; border: 1px solid var(--edge); background: var(--panel-2); cursor: pointer; padding: 0; transition: background .2s, border-color .2s; }
@@ -175,7 +176,7 @@ dt { color: var(--mute); } dd { margin: 0; overflow-wrap: anywhere; } .facts.two
 .model h3 { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; } .model h3 small { font-weight: 400; } .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; max-width: none; margin-top: 2px; } .meta .why { color: var(--ink); font-size: 15px; }
 .model-size { text-align: right; } .model-size .val { display: block; font-size: 18px; font-weight: 650; line-height: 1.2; }
 .room { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 14px 0 10px; } .room .bar { flex: 0 1 220px; }
-.add { display: flex; gap: 10px; align-items: flex-end; max-width: 760px; margin-bottom: 6px; } .add .field { flex: 1; }
+.add { display: flex; gap: 10px; align-items: flex-end; max-width: 760px; margin-bottom: 6px; } .add .field { flex: 1; } .add + [role=status]:empty { display: none; } .where { overflow-wrap: anywhere; max-width: none; margin-bottom: 10px; } .where a { white-space: nowrap; }
 
 /* ---- The trials ---- */
 .phases { display: grid; gap: 16px; } .phases ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; } .phases li { flex: 1; min-width: 0; display: grid; gap: 7px; color: var(--mute); font-size: 14px; }

@@ -180,10 +180,10 @@ func TestTypesOfTheInterface(t *testing.T) {
 		return out
 	}
 	for name, v := range map[string]any{"Fault": fault.Fault{}, "Card": hardware.Card{}, "Program": hardware.Program{}, "Machine": hardware.Machine{},
-		"Present": api.Present{}, "PC": api.PC{}, "Need": api.Need{}, "Offer": models.Offer{}, "Planned": api.Planned{}, "Plan": api.Plan{},
+		"Present": api.Present{}, "PC": api.PC{}, "Need": api.Need{}, "Keep": api.Keep{}, "KeepChoice": api.KeepChoice{}, "Offer": models.Offer{}, "Planned": api.Planned{}, "Plan": api.Plan{},
 		"Ranked": api.Ranked{}, "Tally": api.Tally{}, "Run": api.Run{}, "Live": api.Live{}, "Option": api.Option{}, "Answer": api.Answer{}, "Tuning": api.Tuning{},
 		"Family": api.Family{}, "Details": api.Details{}, "Launched": api.Launched{}, "Export": api.Export{}, "Settings": api.Settings{},
-		"Trial": api.Trial{}, "Share": share.Text{}} {
+		"Trial": api.Trial{}, "Ask": api.Ask{}, "Picked": api.Picked{}, "Folder": api.Folder{}, "Share": share.Text{}} {
 		ts, ok := types[name]
 		if !ok {
 			t.Errorf("api.ts has no type %s", name)

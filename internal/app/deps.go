@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -146,6 +147,9 @@ func (a *App) download(ctx context.Context, o models.Offer, p trial.Progress) (p
 		return nil, false, fault.New("model.missing", nil, "model", o.Name)
 	}
 	folder := a.settings().Folder
+	if gone(folder) {
+		return nil, false, fault.New("disk.gone", nil)
+	}
 	var begun []string
 	if _, err := a.store.Setting(keyDownloads, &begun); err != nil {
 		return nil, false, err
@@ -273,7 +277,7 @@ func (s starter) Start(ctx context.Context, c measure.Config) (*measure.Server, 
 		think = "on"
 	}
 	job := proto.Job{ID: "trial", Engine: proto.Engine{Kind: "llamacpp", ServerPath: bin}, Model: proto.Model{Path: c.Files[0]},
-		Settings: proto.Settings{Ctx: c.Ctx, Parallel: 1, Think: think, Sampling: c.Sampling, KeepMiB: c.KeepMiB,
+		Settings: proto.Settings{Ctx: c.Ctx, Parallel: 1, Think: think, Sampling: c.Sampling, KeepMiB: cmp.Or(c.FitMiB, c.KeepMiB),
 			ExtraArgs: slices.Concat(strings.Fields(os.Getenv(EngineArgsVariable)), engine.Variant(c.Variant).Options(), c.Args)}}
 	srv, err := llamacpp.Start(ctx, job, s.app.logFile("engine"))
 	if err != nil {

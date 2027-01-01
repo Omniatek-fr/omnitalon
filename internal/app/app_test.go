@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/models"
 	"github.com/Omniatek-fr/omnitalon/internal/store"
 	"github.com/Omniatek-fr/omnitalon/internal/trial"
+	"github.com/Omniatek-fr/omnitalon/internal/trial/demo"
 )
 
 func TestChoose(t *testing.T) {
@@ -118,6 +120,70 @@ func TestNothingFits(t *testing.T) {
 	}
 }
 
+// The amount that a shared Mac leaves to the other programs is the same in the plan, in the trial and in the launch.
+func TestKeepIsTheSameEverywhere(t *testing.T) {
+	offers, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := hardware.Machine{OS: "darwin", CPU: "Apple M2 Max", RAMTotalMiB: 65536, RAMFreeMiB: 30000, DiskFreeMiB: 500000, Monitored: true,
+		Cards: []hardware.Card{{ID: "apple", Kind: hardware.Unified, TotalMiB: 49152, FreeMiB: 30000}}}
+	for asked, keep := range map[int]int{0: 8192, 12288: 12288} {
+		a, _ := bare(t)
+		a.offers, a.pc, a.readAt, a.probed, a.launcher = offers, m, time.Now(), time.Now(), &launch.Launcher{}
+		deps := demo.Deps(0)
+		deps.Machine = func(context.Context) hardware.Machine { return m }
+		bench := deps.Bench.(*demo.Bench)
+		var started []measure.Config
+		bench.OnLoad = func(_ context.Context, c measure.Config) error { started = append(started, c); return nil }
+		bench.Profiles = map[string]demo.Profile{}
+		for _, o := range offers {
+			bench.Profiles[o.ID] = demo.Profile{SizeMiB: o.WeightsMiB(), Read: 1000, Write: 40, Right: 0.9}
+		}
+		if a.runner, err = trial.New(a.store, deps); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.SetNeed(t.Context(), api.Need{Need: "chat", Shared: true, KeepMiB: asked, Formula: "express"}); err != nil {
+			t.Fatal(err)
+		}
+		p, err := a.Plan(t.Context())
+		if err != nil || len(p.Models) == 0 {
+			t.Fatalf("%+v %v", p, err)
+		}
+		for _, x := range p.Models {
+			if x.NeedMiB > m.RAMFreeMiB-keep {
+				t.Errorf("%s needs %d MiB", x.Offer.ID, x.NeedMiB)
+			}
+		}
+		if err := a.begin(p); err != nil {
+			t.Fatal(err)
+		}
+		for end := time.Now().Add(time.Minute); a.runner.Run().State != "done"; time.Sleep(10 * time.Millisecond) {
+			if run := a.runner.Run(); run.State != "running" || time.Now().After(end) {
+				t.Fatalf("%+v", run)
+			}
+		}
+		target := 49152 - (m.RAMFreeMiB - keep) // the engine sees the limit of the card only
+		for _, c := range started {
+			if c.KeepMiB != keep || c.FitMiB != target {
+				t.Errorf("asked %d: started with %d and a target of %d, want %d and %d", asked, c.KeepMiB, c.FitMiB, keep, target)
+			}
+		}
+		if text, err := a.Command(t.Context(), 0, "bash"); err != nil || !strings.Contains(text, "--fit-target "+strconv.Itoa(target)+" ") {
+			t.Errorf("the launch: %s, %v", text, err)
+		}
+		if answer, err := a.Answer(t.Context(), 0); err != nil || answer.Need.KeepMiB != keep {
+			t.Errorf("the answer: %+v, %v", answer.Need, err)
+		}
+		if text, _, err := a.Share(t.Context(), 0, "card", "en"); err != nil || !strings.Contains(text, "Left to the other programs: "+strconv.Itoa(keep)+" MiB") {
+			t.Errorf("the card: %s, %v", text, err)
+		}
+		if k := keepOf(m, p.Need, offers); k.AdvisedMiB != 8192 || k.Choices[0].KeepMiB != 2048 || k.Choices[0].SizeMiB < k.Choices[len(k.Choices)-1].SizeMiB {
+			t.Errorf("%+v", k)
+		}
+	}
+}
+
 // bare is an App with a store and a model of two bytes, that no network is asked for.
 func bare(t *testing.T) (*App, models.Offer) {
 	s, err := store.Open(filepath.Join(t.TempDir(), "omnitalon.db"))
@@ -128,6 +194,53 @@ func bare(t *testing.T) (*App, models.Offer) {
 	o := models.Offer{ID: "x/q4", Name: "X", Repo: "someone/x", Revision: strings.Repeat("0", 40),
 		Files: []models.File{{Path: "x.gguf", Size: 2, SHA256: strings.Repeat("0", 64), Role: "weights"}}}
 	return &App{dir: t.TempDir(), store: s, offers: []models.Offer{o}, servers: map[string]string{}}, o
+}
+
+// The models go on an external disk that is not plugged in: the plan says so, and nothing is created in its place.
+func TestDiskNotPluggedIn(t *testing.T) {
+	folder := map[string]string{"linux": "/media/omnitalon no such disk/models", "darwin": "/Volumes/omnitalon no such disk/models"}[runtime.GOOS]
+	if folder == "" {
+		t.Skip("no name of a disk is free for sure")
+	}
+	a, o := bare(t)
+	code := func(err error) string {
+		if f := fault.Of(err); f != nil {
+			return f.Code
+		}
+		return ""
+	}
+	if _, err := a.SetSettings(t.Context(), api.Settings{Folder: folder}); code(err) != "disk.gone" {
+		t.Errorf("the setting: %v", err)
+	}
+	if err := a.store.SetSetting(keySettings, api.Settings{Folder: folder}); err != nil { // it was there that day
+		t.Fatal(err)
+	}
+	if f, err := a.Folder(t.Context(), ""); err != nil || f.Path != folder || f.FreeMiB != -1 || f.Fault == nil {
+		t.Errorf("%+v, %v", f, err)
+	}
+	if _, _, err := a.download(t.Context(), o, nil); code(err) != "disk.gone" {
+		t.Errorf("the download: %v", err)
+	}
+	a.pc, a.readAt, a.probed, a.launcher = hardware.Machine{RAMTotalMiB: 32768, RAMFreeMiB: 30000, DiskFreeMiB: -1}, time.Now(), time.Now(), &launch.Launcher{}
+	var err error
+	if a.runner, err = trial.New(a.store, trial.Deps{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetNeed(t.Context(), api.Need{Need: "chat"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := a.Plan(t.Context())
+	if err != nil || !slices.ContainsFunc(p.Problems, func(f fault.Fault) bool { return f.Code == "disk.gone" }) {
+		t.Errorf("the plan: %+v, %v", p, err)
+	}
+}
+
+func TestOneWindowAtATime(t *testing.T) {
+	a := &App{}
+	a.picking.Store(true)
+	if _, err := a.Pick(t.Context(), api.Ask{What: "folder"}); err == nil || fault.Of(err).Code != "pick.open" {
+		t.Error(err)
+	}
 }
 
 // Another program may use the same folder, with the same layout: what it put there is neither replaced nor deleted.

@@ -14,7 +14,7 @@ You need no knowledge of engines, quantization or command lines. Every figure an
 
 ## State of the beta
 
-What has been tried for real with the versions up to 0.1.0-beta.3, and what has not:
+What has been tried for real with the versions up to 0.1.0-beta.5, and what has not:
 
 | | State |
 |---|---|
@@ -26,7 +26,7 @@ What has been tried for real with the versions up to 0.1.0-beta.3, and what has 
 | Windows 10 | **Not verified** |
 | Firefox | **Not verified** |
 | Exports to Ollama and LM Studio | **Not verified**: the texts come from their documentation |
-| Mac with an Apple chip (M1 or later) | **Not verified**: tried only on the machines of GitHub, waits for reports from real Macs |
+| Mac with an Apple chip (M1 or later) | **Partly verified**: installed and opened on a real Mac (M5 Pro, macOS 27.3); trials only on the machines of GitHub, without the graphics chip |
 | Mac with an Intel chip | **Not supported** |
 
 If one of the lines that are not verified is your PC, your report is worth a lot: see [Give feedback](#give-feedback).
@@ -34,7 +34,7 @@ If one of the lines that are not verified is your PC, your report is worth a lot
 ## What it does
 
 1. **Your PC.** Reads the graphics card, the memory, the disk and the programs that use the card.
-2. **Your need.** Four questions: the use (chat, documents, code, tools, reasoning), the length of your texts, what matters most, and whether the PC is shared meanwhile.
+2. **Your need.** Four questions: the use (chat, documents, code, tools, reasoning), the length of your texts, what matters most, and whether the PC is shared meanwhile. A shared PC leaves memory to its other programs: 2 GB of a graphics card, an eighth of the memory of a Mac (2 GB at least), a quarter of the memory of a PC without a card. You can change this amount.
 3. **The plan.** Models that fit, with the reason of each choice, its size and the time it will take. Remove one, or add a GGUF file you already have.
 4. **The trials.** They can be stopped and resumed. When the program is killed in the middle, the measures already made stay.
 5. **Your answer.** Launch the model and chat, create a shortcut, copy the command, use its OpenAI-compatible address, or export it to Ollama or LM Studio.
@@ -61,6 +61,8 @@ Downloads are on the [releases page](https://github.com/Omniatek-fr/omnitalon/re
 
 To look around without downloading any model: `omnitalon --demo`.
 
+Models take several gigabytes each. To keep them on another disk, open *Settings*, *Models folder*, and choose the folder with *Browse*: its free space is shown before you save. An external disk works as long as it is plugged in. On Linux, the *Browse* button needs `zenity` or `kdialog`; without them, type the path. On a Mac, macOS may ask whether Omnitalon can access the disk.
+
 Uninstalling asks whether to keep the downloaded models. Files that Omnitalon did not create are never deleted.
 
 ### On a Mac
@@ -70,7 +72,7 @@ The program is free of charge and has no paid Apple signature. macOS blocks such
 **With the Terminal.** Open *Terminal* (press Command and Space, type `Terminal`, press Return), paste this line and press Return:
 
 ```sh
-(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.4/omnitalon-0.1.0-beta.4-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
+(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.5/omnitalon-0.1.0-beta.5-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
 ```
 
 It downloads the archive, checks its files, copies Omnitalon into the *Applications* folder of your account and opens it in your browser. No password is asked. Next time, open Omnitalon with Spotlight (Command and Space, then `Omnitalon`). The same line, taken from the page of a later version, updates it.
@@ -167,7 +169,7 @@ Aucune connaissance des moteurs, de la compression ou des lignes de commande n'e
 
 ## État de la bêta
 
-Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.3, et ce qui ne l'est pas :
+Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.5, et ce qui ne l'est pas :
 
 | | État |
 |---|---|
@@ -179,7 +181,7 @@ Voici ce qui a été essayé pour de vrai avec les versions jusqu'à 0.1.0-beta.
 | Windows 10 | **Non vérifié** |
 | Firefox | **Non vérifié** |
 | Exports vers Ollama et LM Studio | **Non vérifié** : les textes viennent de leur documentation |
-| Mac à puce Apple (M1 ou plus récent) | **Non vérifié** : essayé seulement sur les machines de GitHub, attend les retours de vrais Mac |
+| Mac à puce Apple (M1 ou plus récent) | **Vérifié en partie** : installé et ouvert sur un vrai Mac (M5 Pro, macOS 27.3) ; essais seulement sur les machines de GitHub, sans la puce graphique |
 | Mac à puce Intel | **Non géré** |
 
 Si une des lignes non vérifiées est ton PC, ton retour compte beaucoup : voir [Donner ton avis](#donner-ton-avis).
@@ -187,7 +189,7 @@ Si une des lignes non vérifiées est ton PC, ton retour compte beaucoup : voir 
 ## Ce qu'il fait
 
 1. **Ton PC.** Il lit la carte graphique, la mémoire, le disque et les programmes qui occupent la carte.
-2. **Ton besoin.** Quatre questions : l'usage (discuter, documents, code, outils, raisonner), la longueur des textes, ta priorité, et si le PC sert à autre chose pendant ce temps.
+2. **Ton besoin.** Quatre questions : l'usage (discuter, documents, code, outils, raisonner), la longueur des textes, ta priorité, et si le PC sert à autre chose pendant ce temps. Un PC partagé laisse de la mémoire à ses autres programmes : 2 Go d'une carte graphique, un huitième de la mémoire d'un Mac (2 Go au moins), un quart de la mémoire d'un PC sans carte. Tu peux changer cette quantité.
 3. **Le plan.** Des modèles qui tiennent, avec la raison de chaque choix, sa taille et le temps prévu. Tu peux en retirer un, ou ajouter un fichier GGUF que tu possèdes.
 4. **Les essais.** Tu peux les arrêter et les reprendre. Si le programme est tué en plein milieu, les mesures déjà faites restent.
 5. **Ta réponse.** Lance le modèle et discute, crée un raccourci, copie la commande, utilise son adresse compatible OpenAI, ou exporte-le vers Ollama ou LM Studio.
@@ -214,6 +216,8 @@ Les téléchargements sont sur la [page des versions](https://github.com/Omniate
 
 Pour visiter sans télécharger de modèle : `omnitalon --demo`.
 
+Chaque modèle pèse plusieurs gigaoctets. Pour les ranger sur un autre disque, ouvre *Réglages*, *Dossier des modèles*, et choisis le dossier avec *Parcourir* : sa place libre s'affiche avant que tu enregistres. Un disque externe convient tant qu'il est branché. Sous Linux, le bouton *Parcourir* a besoin de `zenity` ou de `kdialog` ; sans eux, tape le chemin. Sur un Mac, macOS peut demander si Omnitalon a le droit d'accéder au disque.
+
 La désinstallation demande si les modèles téléchargés restent. Les fichiers qu'Omnitalon n'a pas créés ne sont jamais effacés.
 
 ### Sur un Mac
@@ -223,7 +227,7 @@ Le programme est gratuit et n'a pas la signature payante d'Apple. macOS bloque u
 **Avec le Terminal.** Ouvre *Terminal* (touches Commande et Espace, tape `Terminal`, puis Entrée), colle cette ligne et appuie sur Entrée :
 
 ```sh
-(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.4/omnitalon-0.1.0-beta.4-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
+(cd "$(mktemp -d)" && curl -fL https://github.com/Omniatek-fr/omnitalon/releases/download/v0.1.0-beta.5/omnitalon-0.1.0-beta.5-macos-arm64.tar.gz | tar xzf - && ./omnitalon-*/install.sh && open ~/Applications/Omnitalon.app)
 ```
 
 Elle télécharge l'archive, contrôle ses fichiers, copie Omnitalon dans le dossier *Applications* de ton compte et l'ouvre dans ton navigateur. Aucun mot de passe n'est demandé. Ensuite, ouvre Omnitalon avec Spotlight (Commande et Espace, puis `Omnitalon`). La même ligne, prise sur la page d'une version suivante, le met à jour.

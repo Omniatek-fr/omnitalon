@@ -21,11 +21,12 @@ type Fit struct {
 
 const (
 	weightsFactor  = 1.1  // weights * 1.1: buffers of the engine
-	cardReserveMiB = 1024 // taken from the total when the free memory of the card is unknown
+	cardReserveMiB = 1024 // taken from the total when the free memory of the card is unknown, and from the limit of a Mac
 	macReserveMiB  = 1024 // a measure stops below this free memory of the PC: on a Mac, the model takes from the same
 	// DiskReserveMiB is what stays free on the disk after a download.
 	DiskReserveMiB = 5 * 1024
-	windowSlack    = 512 // cells of a sliding window held beyond its size (a batch)
+	DiskSmallMiB   = 20 * 1024 // less free room holds the reserve and two or three models
+	windowSlack    = 512       // cells of a sliding window held beyond its size (a batch)
 )
 
 // Shape is what the context costs for one model, from its attention layers.
@@ -194,42 +195,54 @@ func shapeFor(o Offer) (Shape, float64) {
 
 // cardMiB is the memory of the card the models use: the usable card with the most memory, its free memory (its
 // total minus 1 GiB when unknown) less the part kept for others. ok is false without a usable card; an integrated
-// card counts as no card. The card of a Mac has the memory of the PC, up to a limit: both must leave the room.
+// card counts as no card. A Mac has two bounds: the limit of its card, less the usual reserve, and the available memory, less
+// the part kept for others. That part is never taken from the limit: what is above the limit is already left to them.
 func cardMiB(m hardware.Machine, keep int) (avail int, ok bool) {
 	c := m.Best()
 	if c == nil || c.TotalMiB <= 0 {
 		return 0, false
 	}
+	keep = max(keep, 0)
+	if c.Kind == hardware.Unified {
+		avail = c.TotalMiB - cardReserveMiB
+		switch {
+		case m.RAMFreeMiB > 0:
+			avail = min(avail, m.RAMFreeMiB-keep)
+		case m.RAMTotalMiB > 0:
+			avail = min(avail, m.RAMTotalMiB-ownMiB(m.RAMTotalMiB)-keep)
+		}
+		return max(avail, 0), true
+	}
 	free := c.FreeMiB
 	if free < 0 {
 		free = c.TotalMiB - cardReserveMiB
 	}
-	if c.Kind == hardware.Unified && m.RAMFreeMiB > 0 {
-		free = min(free, m.RAMFreeMiB-macReserveMiB)
-	}
-	return max(min(free, c.TotalMiB)-max(keep, 0), 0), true
+	return max(min(free, c.TotalMiB)-keep, 0), true
 }
 
-// ramMiB is the memory that models may take: what is left of the total after the part kept free, the smaller of
-// 4 GiB and 25 %, taken from the total and from the free memory when the PC reports it (a value of 0 or less is
-// unknown). An unreadable total gives 0.
-func ramMiB(m hardware.Machine) int {
+// ownMiB is what a PC keeps for itself in any case: 4 GiB, or a quarter of a small memory.
+func ownMiB(ramTotalMiB int) int { return min(4096, max(ramTotalMiB, 0)/4) }
+
+// ramMiB is the memory that models may take: what is left of the total after the part kept free, ownMiB or keep when it
+// is more, taken from the total and from the free memory when the PC reports it (a value of 0 or less is unknown). An
+// unreadable total gives 0.
+func ramMiB(m hardware.Machine, keep int) int {
 	if m.RAMTotalMiB <= 0 {
 		return 0
 	}
-	keep := min(4096, m.RAMTotalMiB/4)
+	keep = max(keep, ownMiB(m.RAMTotalMiB))
 	if m.RAMFreeMiB > 0 {
 		return max(min(m.RAMTotalMiB, m.RAMFreeMiB)-keep, 0)
 	}
-	return m.RAMTotalMiB - keep
+	return max(m.RAMTotalMiB-keep, 0)
 }
 
-// Fits says where a model runs: the weights times 1.1 plus the cache at ctx, against the card less keepVRAMMiB.
+// Fits says where a model runs: the weights times 1.1 plus the cache at ctx, against the card less keepMiB (see KeepMiB).
 // A dense model that does not fit the card is refused; a model with experts may overflow into memory, keeping
 // min(4 GiB, 25 %) of it free, except on a Mac: what overflows would stay in the same memory. Without a usable card
-// everything is in memory. A part of the list read from the disk (role disk_table) counts for the disk only. A file to
-// download must also leave DiskReserveMiB free.
-func Fits(m hardware.Machine, o Offer, ctx, keepVRAMMiB int) Fit {
+// everything is in memory, less keepMiB. A part of the list read from the disk (role disk_table) counts for the disk
+// only. A file to download must also leave DiskReserveMiB free.
+func Fits(m hardware.Machine, o Offer, ctx, keepMiB int) Fit {
 	shape, nonExpert := shapeFor(o)
 	var bytes int64
 	for _, f := range o.Files {
@@ -241,18 +254,18 @@ func Fits(m hardware.Machine, o Offer, ctx, keepVRAMMiB int) Fit {
 	cache := shape.cacheMiB(max(ctx, 0))
 	need := int(math.Ceil(weights*weightsFactor + cache))
 	code := "no"
-	if avail, ok := cardMiB(m, keepVRAMMiB); ok {
+	if avail, ok := cardMiB(m, keepMiB); ok {
 		switch {
 		case need <= avail:
 			code = "card"
 		case o.Experts && nonExpert > 0 && nonExpert < 1 && m.Best().Kind != hardware.Unified:
 			// The card takes the part outside the experts and the cache, then as many experts as it holds.
 			outside := int(math.Ceil(weights*nonExpert*weightsFactor + cache))
-			if outside <= avail && need-avail <= ramMiB(m) {
+			if outside <= avail && need-avail <= ramMiB(m, 0) {
 				code = "spill"
 			}
 		}
-	} else if need <= ramMiB(m) {
+	} else if need <= ramMiB(m, keepMiB) {
 		code = "ram"
 	}
 	if code != "no" && o.Repo != "" && m.DiskFreeMiB >= 0 {
@@ -267,12 +280,12 @@ func Fits(m hardware.Machine, o Offer, ctx, keepVRAMMiB int) Fit {
 // about X GB fit": on the card when there is one (where is "card"), in memory otherwise ("ram"). The cache is
 // that of the dearest model of the list, so every dense model of the list at or under this size fits. It is -1
 // when the PC cannot tell.
-func FitsMiB(m hardware.Machine, ctx, keepVRAMMiB int) (mib int, where string) {
+func FitsMiB(m hardware.Machine, ctx, keepMiB int) (mib int, where string) {
 	cache := genericShape().cacheMiB(max(ctx, 0))
-	avail, ok := cardMiB(m, keepVRAMMiB)
+	avail, ok := cardMiB(m, keepMiB)
 	where = "card"
 	if !ok {
-		avail, where = ramMiB(m), "ram"
+		avail, where = ramMiB(m, keepMiB), "ram"
 		if m.RAMTotalMiB <= 0 {
 			return -1, where
 		}

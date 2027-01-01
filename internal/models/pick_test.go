@@ -96,7 +96,7 @@ func TestPickRules(t *testing.T) {
 	// A card kept for others, a disk too small: what does not fit is left out.
 	small := machine(8188, 7600, 16384)
 	small.DiskFreeMiB = 9000
-	for _, c := range pick(t, small, Query{Need: "chat", Lang: "en", KeepVRAMMiB: 2048}) {
+	for _, c := range pick(t, small, Query{Need: "chat", Lang: "en", KeepMiB: 2048}) {
 		if c.DownloadBytes()>>20+DiskReserveMiB > 9000 {
 			t.Errorf("%s needs more disk than there is", c.ID)
 		}

@@ -37,7 +37,7 @@ type Failure struct {
 var words = map[string]map[string]string{
 	"en": {
 		"card": "Omnitalon result", "problem": "Omnitalon problem", "need": "Need", "length": "Length", "priority": "Priority",
-		"formula": "Formula", "lang": "Test language", "ctx": "Context", "model": "Model", "engine": "Engine", "variant": "Variant",
+		"formula": "Formula", "lang": "Test language", "keep": "Left to the other programs", "ctx": "Context", "model": "Model", "engine": "Engine", "variant": "Variant",
 		"where": "Placed on", "settings": "Settings", "default": "default", "measures": "Measures", "read": "Reading", "write": "Writing",
 		"ttft": "First word", "time": "Typical exchange", "mem": "Memory used", "score": "Quality", "gain": "Gain over default",
 		"machine": "Machine", "os": "System", "cpu": "Processor", "ram": "Memory", "cards": "Cards", "driver": "Driver", "bank": "Question bank",
@@ -48,7 +48,7 @@ var words = map[string]map[string]string{
 	},
 	"fr": {
 		"card": "Résultat Omnitalon", "problem": "Problème Omnitalon", "need": "Besoin", "length": "Longueur", "priority": "Priorité",
-		"formula": "Formule", "lang": "Langue des tests", "ctx": "Contexte", "model": "Modèle", "engine": "Moteur", "variant": "Variante",
+		"formula": "Formule", "lang": "Langue des tests", "keep": "Laissé aux autres programmes", "ctx": "Contexte", "model": "Modèle", "engine": "Moteur", "variant": "Variante",
 		"where": "Placé sur", "settings": "Réglages", "default": "par défaut", "measures": "Mesures", "read": "Lecture", "write": "Écriture",
 		"ttft": "Premier mot", "time": "Échange type", "mem": "Mémoire utilisée", "score": "Qualité", "gain": "Gain sur le réglage par défaut",
 		"machine": "Machine", "os": "Système", "cpu": "Processeur", "ram": "Mémoire", "cards": "Cartes", "driver": "Pilote", "bank": "Banque de questions",
@@ -118,6 +118,9 @@ func Card(lang string, a api.Answer, program string, m Masker) Text {
 	t.line("priority", a.Need.Priority)
 	t.line("formula", a.Need.Formula)
 	t.line("lang", a.Need.TestLang)
+	if a.Need.Shared {
+		t.line("keep", t.mib(a.Need.KeepMiB))
+	}
 	t.line("ctx", strconv.Itoa(a.Ctx))
 	w := a.Winner
 	t.head("model")

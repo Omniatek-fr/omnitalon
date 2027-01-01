@@ -121,7 +121,7 @@ func (b *Bench) Load(ctx context.Context, c measure.Config) (measure.Loaded, err
 	b.mu.Unlock()
 	card := Machine().Cards[0]
 	l := measure.Loaded{LoadS: took, Ctx: c.Ctx, CtxTrain: 262144, TotalLayers: 49, CardMiB: map[string]float64{}, RAMFreeMiB: 21000,
-		CardUsedMiB: -1, CardFreeMiB: card.FreeMiB, Command: append([]string{"llama-server", "-m", strings.Join(c.Files, " "), "-c", strconv.Itoa(c.Ctx)}, c.Args...)}
+		CardUsedMiB: -1, CardFreeMiB: card.FreeMiB, Command: append([]string{"llama-server", "-m", strings.Join(c.Files, " "), "-c", strconv.Itoa(c.Ctx), "--fit-target", strconv.Itoa(c.FitMiB)}, c.Args...)}
 	if c.Variant != "cpu" {
 		placed := min(size, card.FreeMiB-c.KeepMiB-1500)
 		l.OnCard, l.CardLayers, l.CardMiB[card.ID] = true, 49, float64(placed)

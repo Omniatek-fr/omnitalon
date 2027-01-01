@@ -208,7 +208,13 @@ func (r *Runner) Start(need api.Need, plan api.Plan) error {
 	if len(bank.All) == 0 {
 		return fmt.Errorf("no question for %q in %q", need.Need, need.TestLang)
 	}
-	t := store.Trial{Need: need, Ctx: plan.Ctx, BankVersion: bank.Version, BankPrint: bank.Print, ListDate: r.d.ListDate, Machine: r.d.Machine(context.Background()), BudgetS: 3600}
+	pc := r.d.Machine(context.Background())
+	if need.Shared {
+		need.KeepMiB = KeepMiB(need, pc) // the real amount, whatever a later version advises
+	} else {
+		need.KeepMiB = 0
+	}
+	t := store.Trial{Need: need, Ctx: plan.Ctx, BankVersion: bank.Version, BankPrint: bank.Print, ListDate: r.d.ListDate, Machine: pc, BudgetS: 3600}
 	if need.Formula == "night" {
 		t.BudgetS = 0
 	}

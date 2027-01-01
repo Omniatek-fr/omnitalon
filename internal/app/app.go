@@ -26,6 +26,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/launch"
 	"github.com/Omniatek-fr/omnitalon/internal/measure"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
+	"github.com/Omniatek-fr/omnitalon/internal/pick"
 	"github.com/Omniatek-fr/omnitalon/internal/sandbox"
 	"github.com/Omniatek-fr/omnitalon/internal/server"
 	"github.com/Omniatek-fr/omnitalon/internal/store"
@@ -78,6 +79,7 @@ type App struct {
 	reported string // text of the last diagnostic file
 
 	starting atomic.Bool // a model is being launched
+	picking  atomic.Bool // a window to choose a folder or a file is open
 }
 
 var _ server.Core = (*App)(nil)
@@ -256,10 +258,11 @@ func (a *App) PC(ctx context.Context, again bool) (api.PC, error) {
 		return api.PC{}, a.failed(err)
 	}
 	pc := api.PC{Machine: m, Present: present, Folder: a.settings().Folder, Hosts: hosts(runtime.GOOS), Version: a.version, Warnings: hardware.Busy(m)}
-	pc.FitsMiB, pc.Where = models.FitsMiB(m, 8192, keepMiB(api.Need{}))
+	alone := trial.KeepMiB(api.Need{}, m)
+	pc.FitsMiB, pc.Where = models.FitsMiB(m, 8192, alone)
 	for i := range pc.Warnings {
 		if f := &pc.Warnings[i]; f.Code == "card.busy" && f.Params["card"] == m.Best().Name && m.Best().FreeMiB >= 0 {
-			held(f, m, 8192, keepMiB(api.Need{}))
+			held(f, m, 8192, alone)
 		}
 	}
 	return pc, nil
@@ -378,6 +381,9 @@ func (a *App) SetSettings(ctx context.Context, s api.Settings) (api.Settings, er
 	}
 	moved := s.Folder != a.settings().Folder
 	if moved {
+		if gone(s.Folder) {
+			return s, fault.New("disk.gone", nil)
+		}
 		if err := writable(s.Folder); err != nil {
 			return s, fault.New("path.wrong", withoutPath(err), "why", "unwritable")
 		}
@@ -389,6 +395,37 @@ func (a *App) SetSettings(ctx context.Context, s api.Settings) (api.Settings, er
 		a.machine(ctx, 0) // the free room is the one of this disk
 	}
 	return s, nil
+}
+
+// gone tells whether the folder is on a disk that is not plugged in.
+func gone(folder string) bool {
+	_, err := hardware.DiskFreeMiB(folder)
+	return errors.Is(err, hardware.ErrUnplugged)
+}
+
+func (a *App) Folder(_ context.Context, path string) (api.Folder, error) {
+	f := api.Folder{Path: cmp.Or(path, a.settings().Folder)}
+	free, err := hardware.DiskFreeMiB(f.Path)
+	if errors.Is(err, hardware.ErrUnplugged) {
+		f.Fault = fault.New("disk.gone", nil)
+	}
+	f.FreeMiB, f.Small = free, free >= 0 && free < models.DiskSmallMiB
+	return f, nil
+}
+
+func (a *App) CanPick() bool { return pick.Can() }
+
+// Pick opens one window at a time: a second one would hide the first.
+func (a *App) Pick(ctx context.Context, ask api.Ask) (string, error) {
+	if !a.picking.CompareAndSwap(false, true) {
+		return "", fault.New("pick.open", nil)
+	}
+	defer a.picking.Store(false)
+	path, err := pick.Open(ctx, ask.What, ask.Start, ask.Title)
+	if err != nil && ctx.Err() == nil {
+		return "", a.failed(fault.New("pick.failed", err))
+	}
+	return path, err
 }
 
 func writable(folder string) error {

@@ -2,10 +2,12 @@ package hardware
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -25,13 +27,60 @@ func Diagnose(ctx context.Context, dir string, out func(source, text string, err
 	m := read(ctx, true, out)
 	m.OSVersion, m.CPU, m.FastCores, m.DiskFreeMiB = osVersion(), cpuName(), fastCores(), -1
 	folder := existing(dir)
-	free, err := diskFree(folder)
+	free, err := room(dir)
 	if err == nil {
 		m.DiskFreeMiB = int(free >> 20)
 	}
 	out("disk", fmt.Sprintf("folder %s\nfree %d bytes", folder, free), err)
 	out("system", fmt.Sprintf("%s\n%s\n%d threads", m.OSVersion, m.CPU, m.Threads), nil)
 	return m
+}
+
+// ErrUnplugged: the disk of a folder is not there, an external one most of the time.
+var ErrUnplugged = errors.New("the disk is not there")
+
+// DiskFreeMiB is the free room of the disk of a folder, which may not exist yet.
+func DiskFreeMiB(dir string) (int, error) {
+	free, err := room(dir)
+	if err != nil {
+		return -1, err
+	}
+	return int(free >> 20), nil
+}
+
+// room looks first for the disk itself. Without it, the nearest folder that is there is on another disk.
+func room(dir string) (uint64, error) {
+	if point := mountPoint(runtime.GOOS, os.Getenv("USER"), dir); point != "" {
+		if _, err := os.Stat(point); err != nil {
+			return 0, ErrUnplugged
+		}
+	}
+	return diskFree(existing(dir))
+}
+
+// mountPoint is the folder that comes and goes with the disk of dir, or nothing on a disk that is always there.
+func mountPoint(goos, user, dir string) string {
+	var parents []string
+	switch goos {
+	case "windows":
+		if volume := filepath.VolumeName(dir); volume != "" {
+			return volume + `\`
+		}
+	case "darwin":
+		parents = []string{"/Volumes/"}
+	default:
+		if user != "" {
+			parents = []string{"/run/media/" + user + "/", "/media/" + user + "/"}
+		}
+		parents = append(parents, "/media/")
+	}
+	for _, parent := range parents {
+		if rest, ok := strings.CutPrefix(dir, parent); ok && rest != "" {
+			name, _, _ := strings.Cut(rest, "/")
+			return parent + name
+		}
+	}
+	return ""
 }
 
 const sampleEvery = 2 * time.Second

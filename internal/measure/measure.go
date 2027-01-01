@@ -46,9 +46,10 @@ type Config struct {
 	Ctx      int            `json:"ctx"`
 	Think    bool           `json:"think"`
 	Sampling map[string]any `json:"sampling"`
-	KeepMiB  int            `json:"keep_mib"` // card memory left free
-	Settings []string       `json:"settings"` // stable names of the settings tried: "ub/1024", "cache/q8"
-	Args     []string       `json:"args"`     // the llama-server options of these settings
+	KeepMiB  int            `json:"keep_mib"`          // memory left to the other programs: trial.KeepMiB
+	FitMiB   int            `json:"fit_mib,omitempty"` // the same for the engine: models.FitTarget; 0 in an older trial: KeepMiB
+	Settings []string       `json:"settings"`          // stable names of the settings tried: "ub/1024", "cache/q8"
+	Args     []string       `json:"args"`              // the llama-server options of these settings
 }
 
 type Step struct {

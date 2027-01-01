@@ -95,7 +95,11 @@ func scanTrial(scan func(...any) error, more ...any) (Trial, error) {
 		return t, err
 	}
 	t.EndedAt = ended.String
-	return t, errors.Join(json.Unmarshal([]byte(need), &t.Need), json.Unmarshal([]byte(machine), &t.Machine), read(flt, &t.Fault))
+	err = errors.Join(json.Unmarshal([]byte(need), &t.Need), json.Unmarshal([]byte(machine), &t.Machine), read(flt, &t.Fault))
+	if t.Need.Shared && t.Need.KeepMiB == 0 {
+		t.Need.KeepMiB = 2048 // the trial is older than the amount, which was this one on every PC
+	}
+	return t, err
 }
 
 // CreateTrial writes a running trial and its candidates, in the order given. The last ones, after the first tried, are spares.
@@ -287,7 +291,11 @@ func (s *Store) Trial(id int64) (Whole, error) {
 		if err := rows.Scan(&w.AnswerID, &body); err != nil {
 			return err
 		}
-		return json.Unmarshal([]byte(body), &w.Answer)
+		err := json.Unmarshal([]byte(body), &w.Answer)
+		if w.Answer != nil {
+			w.Answer.Need.KeepMiB = w.Need.KeepMiB // for a trial older than the amount
+		}
+		return err
 	})
 	return w, err
 }

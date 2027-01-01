@@ -26,7 +26,21 @@ const PC = {
   present: [{ id: "user/mistral-7b-instruct", name: "mistral-7b-instruct", size_mib: 4170, ours: false }],
   hosts: ["github.com", "release-assets.githubusercontent.com", "huggingface.co", "cdn-lfs.huggingface.co", "pypi.org", "files.pythonhosted.org"],
 };
-const NEED = { need: "documents", length: "pages", priority: "balanced", shared: false, formula: "full", test_lang: "fr", processor: false };
+const NEED = { need: "documents", length: "pages", priority: "balanced", shared: false, formula: "full", test_lang: "fr", processor: false, keep_mib: 0 };
+
+/** The amounts that a shared PC may leave to the other programs, as models.RangeOf and app.Keep give them. */
+export const keepOf = ({ cards, ram_total_mib: ram, ram_free_mib: free }, length) => {
+  const c = cards?.find((x) => x.kind !== "shared"), mac = c?.kind === "unified", gib = (x) => Math.ceil(x / GB - 0.5);
+  const least = c ? 2 : Math.max(2, Math.ceil(Math.min(4, ram / GB / 4))), advised = mac ? Math.max(2, gib(ram / 8)) : c ? 2 : Math.max(least, gib(ram / 4));
+  const most = Math.max(advised, gib((c && !mac ? c.total_mib : ram) / 2)), cache = length === "messages" ? 0.5 : 1, choices = [];
+  for (let k = least; k <= most; k++) {
+    const room = mac ? Math.min(c.total_mib / GB - 1, free / GB - k) : c ? (c.free_mib < 0 ? c.total_mib - GB : c.free_mib) / GB - k : free / GB - k;
+    const o = OFFERS.filter((x) => (x.files[0].size / GB ** 3) * 1.1 + cache <= room).sort((a, b) => b.files[0].size - a.files[0].size)[0];
+    if (k > advised && !o) break;
+    choices.push({ keep_mib: k * GB, model: o?.name ?? "", size_mib: o ? Math.round(o.files[0].size / 1048576) : 0 });
+  }
+  return { where: c ? "card" : "ram", advised_mib: advised * GB, choices };
+};
 
 const ranked = (o, score, asked, read, write, time, used, more = {}) => {
   const m = asked ? 1.96 * Math.sqrt((score * (1 - score)) / asked) : 0;
@@ -62,7 +76,7 @@ const plan = (p = {}) => ({
   formulas: [{ formula: "express", test_s: 1500 }, { formula: "full", test_s: 3900 }, { formula: "night", test_s: 21600 }], room: { need_mib: 18.4 * GB, free_mib: 214 * GB }, problems: [], ...p,
 });
 
-const NONE = { id: 0, state: "none", need: { need: "", length: "", priority: "", shared: false, formula: "", test_lang: "", processor: false }, phase: "engine", model: "", setting: [], done: 0, total: 0, left_s: -1, ranking: [], variant: "" };
+const NONE = { id: 0, state: "none", need: { need: "", length: "", priority: "", shared: false, formula: "", test_lang: "", processor: false, keep_mib: 0 }, phase: "engine", model: "", setting: [], done: 0, total: 0, left_s: -1, ranking: [], variant: "" };
 const run = (p = {}) => ({ id: 8, state: "running", need: NEED, phase: "triage", model: Q35.id, setting: [], done: 7, total: 20, left_s: 3480, ranking: [ranked(Q9, 0.833, 12, 1890, 41.1, 18.5, 6890)], variant: "cuda13", ...p });
 const tri = [ranked(Q9, 0.875, 40, 1890, 41.1, 18.5, 6890), ranked(Q35, 0.925, 40, 760, 38.4, 28.8, 7340), ranked(Q4, 0.75, 12, 3900, 84.5, 9, 4120), out(LFM, "model.wrong")];
 
@@ -94,6 +108,7 @@ export const SCENARIOS = {
   "plan-express": { screen: "plan", need: { ...NEED, formula: "express" }, plan: plan({ need: { ...NEED, formula: "express" }, models: [planned(Q9, "card", 118), planned(Q35, "spill", 290, { spare: true }), planned(Q4, "card", 58, { on_disk: true, spare: true })], room: { need_mib: 5.3 * GB, free_mib: 214 * GB } }) },
   "plan-processor": { screen: "plan", need: { ...NEED, processor: true }, plan: plan({ need: { ...NEED, processor: true }, models: [planned(Q4, "ram", 58)], room: { need_mib: 2.6 * GB, free_mib: 214 * GB } }) },
   "no-room": { screen: "plan", need: NEED, plan: plan({ room: { need_mib: 18.4 * GB, free_mib: 11.2 * GB }, problems: [{ code: "disk.room" }] }) },
+  "disk-gone": { screen: "plan", need: NEED, settings: { lang: "", folder: "E:\\modeles", check_updates: true }, plan: plan({ room: { need_mib: 18.4 * GB, free_mib: -1 }, problems: [{ code: "disk.gone" }] }) },
   offline: { screen: "plan", need: NEED, plan: plan({ problems: [{ code: "net.offline" }], models: plan().models.map((m) => ({ ...m, download_s: -1 })) }) },
   "other-tab": { screen: "plan", need: NEED, run: run() },
   engine: { screen: "trials", run: run({ phase: "engine", model: "", done: 0, total: 3, left_s: -1, ranking: [] }), download: { model: "engine", done: 141e6, total: 229711961, bps: 38e6 } },
@@ -115,8 +130,10 @@ export const SCENARIOS = {
   slow: { screen: "answer", pc: { ...without(noCard), fits_mib: 5800, where: "ram" }, answer: answer({ machine: { ...MACHINE, ...noCard }, winner: option(cpu(Q4, 0.867, 60, 6.4, 208), Q4, { where: "ram", variant: "cpu", settings: ["threads/6"] }), all_slow: true, gain_pct: 6, faster: option(cpu(LFM, 0.6, 12, 7.8, 151), LFM, { where: "ram", variant: "cpu" }), fairer: undefined, others: [cpu(LFM, 0.6, 12, 7.8, 151)], losers: [loser(LFM)] }) },
   "one-failed": { screen: "answer", answer: answer({ others: [R3, out(Q35, "engine.start"), out(ORNITH, "model.wrong")], fairer: undefined, notes: [{ code: "sandbox.off" }, { code: "model.reach", params: { ctx: 65536 } }, { code: "tune.refused" }] }) },
   home: { screen: "home", answer: answer(), trials: OLD },
-  details: { screen: "details", answer: answer({ others: [R2, R3, out(LFM, "model.wrong")] }), trials: OLD },
+  details: { screen: "details", answer: answer({ need: { ...NEED, shared: true, keep_mib: 2048 }, others: [R2, R3, out(LFM, "model.wrong")] }), trials: OLD },
   settings: { screen: "settings" },
+  "settings-gone": { screen: "settings", settings: { lang: "", folder: "E:\\modeles", check_updates: true }, noPick: true },
+  "settings-pick": { screen: "settings", pickFault: "pick.open" },
   denied: { screen: "", denied: true },
   lost: { screen: "", lost: true },
 };

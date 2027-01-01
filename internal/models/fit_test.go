@@ -63,11 +63,11 @@ func TestFits(t *testing.T) {
 		{"experts without a card", machine(0, 0, 32768), q4, 8192, 0, "ram"},
 		{"experts on a big card", machine(24576, 24000, 8192), q4, 8192, 0, "card"},
 		// A Mac: nothing spills, and the free memory counts once.
-		{"Mac, dense", mac(10922, 16384, 11000), nine, 8192, 1024, "card"},
-		{"Mac, memory taken by the open programs", mac(10922, 16384, 7000), nine, 8192, 1024, "no"},
-		{"Mac, experts bigger than the limit", mac(10922, 16384, 15000), q4big, 8192, 1024, "no"},
-		{"Mac, experts inside the limit", mac(24576, 36864, 30000), q4big, 8192, 1024, "card"},
-		{"Mac, free memory unknown", mac(10922, 16384, -1), nine, 8192, 1024, "card"},
+		{"Mac, dense", mac(10922, 16384, 11000), nine, 8192, 2048, "card"},
+		{"Mac, memory taken by the open programs", mac(10922, 16384, 7000), nine, 8192, 2048, "no"},
+		{"Mac, experts bigger than the limit", mac(10922, 16384, 15000), q4big, 8192, 2048, "no"},
+		{"Mac, experts inside the limit", mac(24576, 36864, 30000), q4big, 8192, 2048, "card"},
+		{"Mac, free memory unknown", mac(10922, 16384, -1), nine, 8192, 2048, "card"},
 		// Unreadable values are -1: the free memory of the card is its total less 1 GiB, memory unknown is none.
 		{"card free unknown", machine(8192, -1, 16384), nine, 8192, 0, "card"},
 		{"card free unknown, tight", machine(6144, -1, 16384), nine, 8192, 0, "no"},
@@ -163,15 +163,15 @@ func TestEveryOfferHasItsShape(t *testing.T) {
 // Memory already in use counts: a PC with little free memory is not offered what the start would refuse.
 func TestRAMFollowsFreeMemory(t *testing.T) {
 	m := hardware.Machine{RAMTotalMiB: 16384, RAMFreeMiB: 6144}
-	if got := ramMiB(m); got != 2048 {
+	if got := ramMiB(m, 0); got != 2048 {
 		t.Errorf("free 6 GiB of 16: %d", got)
 	}
 	m.RAMFreeMiB = 14000
-	if got := ramMiB(m); got != 9904 {
+	if got := ramMiB(m, 0); got != 9904 {
 		t.Errorf("free 14000 of 16384: %d", got)
 	}
 	m.RAMFreeMiB = -1
-	if got := ramMiB(m); got != 12288 {
+	if got := ramMiB(m, 0); got != 12288 {
 		t.Errorf("free unknown: %d", got)
 	}
 }

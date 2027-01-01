@@ -17,6 +17,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/hardware"
 	"github.com/Omniatek-fr/omnitalon/internal/measure"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
+	"github.com/Omniatek-fr/omnitalon/internal/trial"
 )
 
 // changes are what the user changed in the plan.
@@ -55,12 +56,60 @@ func ctxOf(n api.Need) int {
 	return max(ctx, map[string]int{"pages": 32768, "huge": 131072}[n.Length])
 }
 
-// keepMiB is the memory of the card left to the other programs: the same value as the trial.
-func keepMiB(n api.Need) int {
-	if n.Shared {
-		return 2048
+// Keep gives the amounts that a shared PC may leave to the other programs, each with the biggest model that still fits whole. The
+// amounts above the advised one stop where nothing fits any more.
+func (a *App) Keep(ctx context.Context, need api.Need) (api.Keep, error) {
+	return keepOf(a.room(a.machine(ctx, pcAge), need), need, a.offers), nil
+}
+
+func keepOf(room hardware.Machine, need api.Need, offers []models.Offer) api.Keep {
+	r := models.RangeOf(room)
+	k := api.Keep{Where: "card", AdvisedMiB: r.Advised, Choices: []api.KeepChoice{}}
+	if room.Best() == nil {
+		k.Where = "ram"
 	}
-	return 1024
+	room.DiskFreeMiB = -1
+	for mib := r.Least; mib <= r.Most; mib += 1024 {
+		if gib := mib >> 10; mib != r.Advised && (gib > 8 && gib%2 > 0 || gib > 16 && gib%4 > 0 || gib > 32 && gib%8 > 0) { // a short list on a big PC
+			continue
+		}
+		x, runs := api.KeepChoice{KeepMiB: mib}, false
+		for _, o := range offers {
+			fit := models.Fits(room, o, ctxOf(need), mib).Code
+			if o.MinBuild > engineBuild || fit == "no" {
+				continue
+			}
+			runs = true
+			if fit != "spill" && o.WeightsMiB() > x.SizeMiB {
+				x.Model, x.SizeMiB = o.Name, o.WeightsMiB()
+			}
+		}
+		if mib > r.Advised && !runs {
+			break
+		}
+		k.Choices = append(k.Choices, x)
+	}
+	return k
+}
+
+// KeepRange gives every amount that the PC accepts, for the command line.
+func (a *App) KeepRange(ctx context.Context) models.KeepRange {
+	return models.RangeOf(a.machine(ctx, pcAge))
+}
+
+// room is the PC that the trial of a need will find.
+func (a *App) room(m hardware.Machine, need api.Need) hardware.Machine {
+	if a.Busy() { // a model of ours holds memory that the trial will have
+		m.RAMFreeMiB = 0 // unknown for Fits
+		m.Cards = slices.Clone(m.Cards)
+		for i := range m.Cards {
+			m.Cards[i].FreeMiB = -1
+		}
+	}
+	if need.Processor {
+		m.Cards = nil
+	}
+	return m
 }
 
 // complete fills the answers that the user did not give, except the use.
@@ -98,30 +147,20 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 		return p, a.failed(err)
 	}
 
-	room := m
-	if a.Busy() { // a model of ours holds memory that the trial will have
-		room.RAMFreeMiB = 0 // unknown for Fits
-		room.Cards = slices.Clone(m.Cards)
-		for i := range room.Cards {
-			room.Cards[i].FreeMiB = -1
-		}
-	}
-	if need.Processor {
-		room.Cards = nil
-	}
+	room, keep := a.room(m, need), trial.KeepMiB(need, m)
 	room.DiskFreeMiB = -1 // the disk is looked at here: a file already there takes no room
 	var list []models.Offer
 	short := math.MaxInt // smallest room that a model left out would need
 	for _, o := range a.offers {
 		if left := a.toFetch(o, files); left > 0 && m.DiskFreeMiB >= 0 && left+models.DiskReserveMiB > m.DiskFreeMiB {
-			if models.Fits(room, o, p.Ctx, keepMiB(need)).Code != "no" {
+			if models.Fits(room, o, p.Ctx, keep).Code != "no" {
 				short = min(short, left+models.DiskReserveMiB)
 			}
 			continue
 		}
 		list = append(list, o)
 	}
-	query := models.Query{Need: need.Need, Lang: need.TestLang, Ctx: p.Ctx, KeepVRAMMiB: keepMiB(need), Build: engineBuild}
+	query := models.Query{Need: need.Need, Lang: need.TestLang, Ctx: p.Ctx, KeepMiB: keep, Build: engineBuild}
 	picks := models.Pick(list, room, query)
 	planned := func(o models.Offer, fit models.Fit, langOK bool) api.Planned {
 		_, on := files[o.ID]
@@ -132,7 +171,7 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 	}
 	for _, o := range list { // asked by its name, on the command line
 		if c.Keep[o.ID] && !slices.ContainsFunc(p.Models, func(x api.Planned) bool { return x.Offer.ID == o.ID }) {
-			if fit := models.Fits(room, o, p.Ctx, keepMiB(need)); fit.Code != "no" && o.MinBuild <= engineBuild {
+			if fit := models.Fits(room, o, p.Ctx, keep); fit.Code != "no" && o.MinBuild <= engineBuild {
 				p.Models = append(p.Models, planned(o, fit, len(o.Languages) == 0 || slices.Contains(o.Languages, need.TestLang)))
 			}
 		}
@@ -141,7 +180,7 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 		if slices.ContainsFunc(p.Models, func(x api.Planned) bool { return x.Offer.ID == f.Offer.ID }) {
 			continue
 		}
-		fit := models.Fits(room, f.Offer, p.Ctx, keepMiB(need))
+		fit := models.Fits(room, f.Offer, p.Ctx, keep)
 		x := planned(f.Offer, fit, true)
 		if fit.Code == "no" { // shown, so that the user finds it again, and never started
 			x.Removed, x.Fit = true, "spill"
@@ -197,6 +236,8 @@ func (a *App) Plan(ctx context.Context) (api.Plan, error) {
 		p.Problems = append(p.Problems, *nothing(list, room, query, need))
 	case !kept:
 		problem("plan.empty")
+	case first != nil && gone(a.settings().Folder):
+		problem("disk.gone")
 	case fetch > 0 && m.DiskFreeMiB >= 0 && fetch+models.DiskReserveMiB > m.DiskFreeMiB:
 		problem("disk.room", "need_mib", fetch+models.DiskReserveMiB, "free_mib", m.DiskFreeMiB)
 	}
@@ -218,7 +259,7 @@ func nothing(list []models.Offer, room hardware.Machine, q models.Query, need ap
 	if c := room.Best(); c != nil {
 		if c.FreeMiB >= 0 && runs(freed(room), q.Ctx) {
 			f = fault.New("card.busy", nil)
-			held(f, room, q.Ctx, q.KeepVRAMMiB)
+			held(f, room, q.Ctx, q.KeepMiB)
 		}
 		bare := room
 		bare.Cards = nil
@@ -408,7 +449,7 @@ func (a *App) tooBig(ctx context.Context, o models.Offer, need api.Need) error {
 	if need.Processor {
 		m.Cards = nil
 	}
-	fit := models.Fits(m, o, ctxOf(need), keepMiB(need))
+	fit := models.Fits(m, o, ctxOf(need), trial.KeepMiB(need, m))
 	if fit.Code != "no" {
 		return nil
 	}

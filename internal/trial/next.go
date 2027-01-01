@@ -352,13 +352,23 @@ func key(c measure.Config) string {
 	return strings.Join([]string{c.Variant, strconv.Itoa(c.Ctx), "think=" + strconv.FormatBool(c.Think), strings.Join(c.Settings, "+")}, " ")
 }
 
-func (s *study) config(c *store.Candidate, variant string, think bool, settings ...choice.Setting) measure.Config {
-	keep := 1024
-	if s.Need.Shared {
-		keep = 2048
+// KeepMiB is the memory that a need leaves to the other programs of this PC, for the plan and for the trial.
+func KeepMiB(n api.Need, m hardware.Machine) int {
+	return models.KeepMiB(usable(n, m), n.Shared, n.KeepMiB)
+}
+
+// usable is the PC without its cards when the need leaves them alone.
+func usable(n api.Need, m hardware.Machine) hardware.Machine {
+	if n.Processor {
+		m.Cards = nil
 	}
+	return m
+}
+
+func (s *study) config(c *store.Candidate, variant string, think bool, settings ...choice.Setting) measure.Config {
+	keep := KeepMiB(s.Need, s.Machine)
 	body := measure.Config{ModelID: c.ModelID, Files: c.Paths, Variant: variant, Ctx: s.Ctx, Think: think, Sampling: c.Offer.Sampling,
-		KeepMiB: keep, Settings: []string{}, Args: []string{}}
+		KeepMiB: keep, FitMiB: models.FitTarget(usable(s.Need, s.Machine), keep), Settings: []string{}, Args: []string{}}
 	return with(body, settings...)
 }
 

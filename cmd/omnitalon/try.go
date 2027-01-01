@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,7 +32,9 @@ Un essai dans le terminal. Ctrl-C le met en pause, la même commande le reprend.
   --length messages|pages|huge       longueur des textes (messages)
   --priority fast|balanced|quality   ce qui compte le plus (balanced)
   --formula express|full|night       express : un modèle, ou les suivants s'il ne convient pas (défaut)
-  --shared                           le PC sert à autre chose pendant l'essai
+  --shared [--keep GO]               le PC sert à autre chose pendant l'essai : GO entiers de mémoire laissés aux autres
+                                     programmes (sans --keep : 2 Go de la carte, un huitième de la mémoire d'un Mac, un
+                                     quart de celle d'un PC sans carte)
   --lang fr|en                       langue des questions
   --model ID ou FICHIER.gguf         seulement ce modèle ; peut être répété
   --json FICHIER                     écrit la réponse et ses mesures
@@ -45,7 +48,9 @@ A trial in the terminal. Ctrl-C pauses it, the same command resumes it. The resu
   --length messages|pages|huge       length of the texts (messages)
   --priority fast|balanced|quality   what matters most (balanced)
   --formula express|full|night       express: one model, or the next ones if it does not suit (default)
-  --shared                           the PC is used for something else meanwhile
+  --shared [--keep GB]               the PC is used for something else meanwhile: whole GB of memory left to the other
+                                     programs (without --keep: 2 GB of the card, an eighth of the memory of a Mac, a
+                                     quarter of the one of a PC without a card)
   --lang fr|en                       language of the questions
   --model ID or FILE.gguf            only this model; may be repeated
   --json FILE                        writes the answer and its measures
@@ -67,6 +72,7 @@ func runTry(args []string) int {
 	fs.StringVar(&need.Formula, "formula", "express", "")
 	fs.StringVar(&need.TestLang, "lang", say("fr", "en"), "")
 	fs.BoolVar(&need.Shared, "shared", false, "")
+	keep := fs.Int("keep", 0, "")
 	fs.Func("model", "", func(s string) error { only = append(only, s); return nil })
 	result := fs.String("json", "", "")
 	fresh := fs.Bool("new", false, "")
@@ -80,7 +86,10 @@ func runTry(args []string) int {
 		return 0
 	}
 	known := func(value string, words ...string) bool { return slices.Contains(words, value) }
-	wrong := err != nil || fs.NArg() > 0 || !known(need.Length, "messages", "pages", "huge") || !known(need.Priority, "fast", "balanced", "quality") ||
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "keep" })
+	need.KeepMiB = *keep << 10
+	wrong := err != nil || given && (!need.Shared || *keep < 1 || *keep > 1<<20) || fs.NArg() > 0 || !known(need.Length, "messages", "pages", "huge") || !known(need.Priority, "fast", "balanced", "quality") ||
 		!known(need.Formula, "express", "full", "night") || !known(need.TestLang, "fr", "en") ||
 		!known(need.Need, "chat", "documents", "code", "tools", "reason") && !(*calibrate && need.Need == "") ||
 		*calibrate && (len(only) != 1 || *result == "" || *ctxTokens < 4096)
@@ -155,6 +164,9 @@ func follow(ctx context.Context, a *app.App, need api.Need, only []string, fresh
 	w := texts()
 	watcher := &teller{tell: tell, name: a.ModelName, end: make(chan api.Run, 1)}
 	if run.State == "paused" {
+		if need.Shared && need.KeepMiB == 0 {
+			need.KeepMiB = run.Need.KeepMiB // not asked: the one that the trial has
+		}
 		if run.Need != need {
 			tellError(say("Un autre essai est en pause. Reprends-le avec les mêmes options, ou ajoute --new pour l'abandonner.", "Another trial is paused. Resume it with its own options, or add --new to give it up."))
 			return 1
@@ -163,6 +175,10 @@ func follow(ctx context.Context, a *app.App, need api.Need, only []string, fresh
 		defer a.Subscribe(watcher)()
 		_, err = a.ResumeRun(ctx)
 	} else {
+		if r := a.KeepRange(ctx); need.KeepMiB > 0 && (need.KeepMiB < r.Least || need.KeepMiB > r.Most) {
+			tellError(say(fmt.Sprintf("Ici, --keep va de %d à %d.", r.Least>>10, r.Most>>10), fmt.Sprintf("Here, --keep goes from %d to %d.", r.Least>>10, r.Most>>10)))
+			return 1
+		}
 		if _, err := a.SetNeed(ctx, need); err != nil {
 			return fail(err)
 		}
@@ -174,6 +190,13 @@ func follow(ctx context.Context, a *app.App, need api.Need, only []string, fresh
 		plan, err := a.Plan(ctx)
 		if err != nil {
 			return fail(err)
+		}
+		if need.Shared {
+			k, err := a.Keep(ctx, need)
+			if err != nil {
+				return fail(err)
+			}
+			tell(w.T("need.keep."+k.Where, words.Params{"x": w.Size(cmp.Or(need.KeepMiB, k.AdvisedMiB))}))
 		}
 		for _, m := range plan.Models {
 			if m.Removed {
@@ -268,6 +291,9 @@ func conclusion(w *words.Words, a api.Answer) string {
 		measured("answer.quality", w.T("answer.quality.none.hint", nil))
 	}
 	measured("details.cond.settings", w.Settings(best.Settings))
+	if a.Need.Shared {
+		measured("need.keep", w.Size(a.Need.KeepMiB))
+	}
 	gain := w.T("answer.gain.untried", nil)
 	if a.GainPct > 0 {
 		gain = w.T("answer.gain", words.Params{"x": w.Pct(a.GainPct / 100)})

@@ -15,11 +15,13 @@ Omnitalon is one Go program. It serves its interface on 127.0.0.1, runs one engi
 | `choice` | rules: time, triage, finalists, choice, tuning. Pure | - |
 | `store` | SQLite | types of the packages above, and of `api` |
 | `trial` | the next task from what the store holds, and the loop that runs it | all of the above |
-| `launch` | the chosen model for real use: start, command, shortcut, exports, clean-up, uninstall | `engine/llamacpp`, `measure`, `api`, `fault`, `hardware` |
+| `launch` | the chosen model for real use: start, command, shortcut, exports, clean-up, uninstall | `com`, `engine/llamacpp`, `measure`, `api`, `fault`, `hardware` |
 | `share` | texts to share, and the one masking of private data | `api`, `fault`, `hardware` |
 | `report` | the diagnostic file, and the log of the program | `store`, `share`, `engine/llamacpp`, `hardware` |
 | `words` | the sentences of the interface, for the commands of the terminal. It embeds `web/src/i18n/*.json` | `fault` |
 | `guard` | macOS: a second process of the program that ends the engine and the sandbox when the program is killed | - |
+| `com` | calls of the COM interfaces of Windows | - |
+| `pick` | the window of the system to choose a folder or a model | `com` |
 | `instance` | folders, single instance, browser, sleep | `fault` |
 | `api` | JSON types of the interface | types only |
 | `server` | HTTP server, guard, events, embedded interface | `api`, `fault` |
@@ -86,9 +88,31 @@ A tester sends one text file, that `report.Build` writes for the pages and for `
 - The log never holds a question, an answer, a chat, nor the names of the programs of the user. llama-server quotes a request that it cannot read, or an answer: once it serves, only the lines of `launch.log` that hold numbers are kept, here and in the text for GitHub.
 - The log says: the start (version, system, options without paths), each reading of the PC, each engine tried and the reason of a refusal with the end of its log, each download, each start of a model, each step of a trial, each fault answered to the pages, and the end. A start that does not follow an end means that the program was killed.
 
+## Choosing a folder or a file
+
+A web page never learns a full path, so the program opens the window of the system: `IFileOpenDialog` on Windows, with the window in front (the browser) as its owner; `osascript` on macOS; `zenity`, else `kdialog`, on Linux. Where no window can open (no graphical session, a service, SSH, neither program), `GET pick` says so, the page shows no button, and the field works alone.
+
+- `POST pick` answers when the user closes the window. Its answer begins at once and a space follows every 15 seconds before the JSON: Safari gives up after one minute without a byte, Firefox after five. What goes wrong once the window is asked for is thus in `Picked.fault`, with the status 200.
+- One window at a time (`pick.open`). It closes when the request ends: the page is closed, reloaded or shows another screen, or the program stops.
+- Nothing is saved. The path goes in the field, and takes the checks of a typed one: then `PUT settings` or `POST plan/models`. On a Mac the window lets every file be chosen, since macOS may gray out an extension that it does not know: the checks refuse what is not a model.
+- `GET folder` gives the free room under the field. Under 20 GiB it is `small`. An external disk that is not plugged in is `disk.gone`, there, in the plan, in a download and when the setting is saved: a letter without a disk on Windows, a folder missing from `/Volumes` on macOS, from `/media` or `/run/media` on Linux. The page asks again every 3 seconds until the disk is there.
+- macOS asks the user the first time that a program reads or writes on an external disk, in Documents, in Downloads or on the desktop. Choosing a folder there does not answer for the program in every case: the question may come when the setting is saved, and the page waits. After a refusal nothing asks again; the fault is `path.wrong` (`unwritable` or `unreadable`), and its sentence on a Mac says where to allow Omnitalon. The name in the question is the one of the program that started Omnitalon: Terminal, when it runs there.
+
 ## Plan
 
-`app.Plan` takes `models.Pick`, cuts it to the size of the formula, and adds the files of the user. When nothing fits, the problem says what holds the card and what it could hold once free; `processor` and `shorter` are among its values when the processor, or shorter texts, leave a model to try. `Need.processor` leaves the card alone. The time of the downloads comes from the speed of the last one; when there is none, three seconds are measured on the start of the first model. The testing time is computed from the bandwidth of the memory: it is an estimate until the trial has measures.
+`app.Plan` takes `models.Pick`, cuts it to the size of the formula, and adds the files of the user. When nothing fits, the problem says what holds the card and what it could hold once free; `processor` and `shorter` are among its values when the processor, or shorter texts, leave a model to try. `Need.processor` leaves the card alone.
+
+What stays for the other programs is `models.KeepMiB`, called through `trial.KeepMiB(need, machine)` by the plan and by the trial. It depends on the size of the memory, never on what is free now. With `Need.processor`, a PC counts as one without a card; a Mac keeps its eighth, as its memory is the same.
+
+| Memory used | Alone | Shared: advised | Shared: least to most |
+|---|---|---|---|
+| dedicated card | 1 GiB of the card | 2 GiB of the card | 2 GiB to half of the card |
+| Mac | 2 GiB of the available memory | an eighth of the memory, 2 GiB at least | 2 GiB to half of the memory |
+| PC without a card | 4 GiB of the available memory, or a quarter of a small one | a quarter of the memory | what Alone leaves, to half of the memory |
+
+`Need.keep_mib` is the choice of the user, 0 for the advised amount. A trial keeps the real one in its need and in its configurations; a shared trial older than this field had 2 GiB. The engine gets it as `--fit-target` (`models.FitTarget`), and the launch repeats the line that was measured. `GET need/keep` gives the amounts to choose from, with the biggest model that still fits whole.
+
+The time of the downloads comes from the speed of the last one; when there is none, three seconds are measured on the start of the first model. The testing time is computed from the bandwidth of the memory: it is an estimate until the trial has measures.
 
 Only the hosts of `app.hosts` are contacted, to download, and only from the plan onwards. There is no search for updates yet: `check_updates` is kept for it.
 
@@ -97,7 +121,8 @@ Only the hosts of `app.hosts` are contacted, to download, and only from the plan
 The chip of a Mac is a card of kind `unified`: it computes from the memory of the PC, up to the limit that macOS gives it. That limit is its `total_mib`; its `free_mib` is the limit or the available memory, whichever is lower. `Card.Usable` says whether models compute on a card, dedicated or unified.
 
 - Nothing spills on a Mac: what stays out of the card would be in the same memory. A model that fits is `card`, and a start that leaves a part of it out is refused with `model.memory`.
-- The available memory is the free, file-backed and purgeable pages of `vm_stat`. A model must leave 1 GiB of it, below which a measure stops, besides what the need keeps for the other programs.
+- The available memory is the free, file-backed and purgeable pages of `vm_stat`. A model has two bounds: the limit of the chip less 1 GiB, and the available memory less what the need keeps. A measure stops when less than 1 GiB is available.
+- llama.cpp sees the first bound only: Metal reports the limit as free memory, whatever the other programs hold. The `--fit-target` of a Mac is therefore the limit less the lower of the two bounds.
 - One archive holds both variants, `metal` and `cpu`. The second one starts with `--device none`.
 - The interface takes the sentence `mac.<key>` in place of `<key>` when there is one, and says Mac for PC in the others. `words` does the same in the terminal.
 
@@ -114,6 +139,7 @@ JSON under `/api/v1`. Types: `internal/api/api.go`, mirrored by `web/src/api.ts`
 | `POST session` `{token}` | sets the cookie |
 | `GET pc`, `POST pc/read` | `PC` (read again) |
 | `GET need`, `PUT need` | `Need` |
+| `GET need/keep?need=&length=` | `Keep`: the amounts that a shared PC may leave to the other programs, for this use and this length. Both may be missing |
 | `GET plan` | `Plan` for the current need |
 | `POST plan/models` `{path}` | adds a GGUF of the user: `Plan` |
 | `DELETE plan/models?id=`, `POST plan/models/restore?id=` | `Plan` |
@@ -130,8 +156,11 @@ JSON under `/api/v1`. Types: `internal/api/api.go`, mirrored by `web/src/api.ts`
 | `GET report` | `{text}`: the diagnostic file, masked. It takes some seconds, a minute at most |
 | `POST report` | `{path}`: writes the last text given by `GET report` in Downloads, else on the desktop, else in the home folder |
 | `GET settings`, `PUT settings` | `Settings` |
+| `GET folder?path=` | `Folder`: free room of a folder for the models, or why it cannot do; without path, the folder in use |
+| `GET pick` | `{can}`: a window to choose can open |
+| `POST pick` `Ask` | `Picked`, when the user closes the window |
 | `POST quit` | stops the program |
 
 ## Codes
 
-A code is `<area>.<what>`: `engine.start`, `engine.offcard`, `engine.gibberish`, `engine.dies`, `engine.glibc`, `engine.macos` (`found`, `need`), `engine.intel` (a Mac with an Intel chip; `why` is `rosetta` when only the program is made for Intel), `engine.vcruntime`, `engine.download`, `engine.changed`, `model.memory`, `model.ram`, `model.slow`, `think.long` (the winner's thoughts would outlast the Full formula: measured without them), `model.long` (its questions would outlast the Full formula), `model.wrong`, `model.ctx`, `model.missing` (its file is gone), `model.download`, `model.forgets`, `model.cut`, `model.reach`, `disk.room`, `disk.full`, `net.offline`, `instance.running`, `sandbox.off`, `think.off`, `trial.slept`, `trial.open`, `trial.running` (the model cannot be launched meanwhile), `trial.none`, `trial.nobody`, `trial.budget`, `trial.outdated`, `trial.missing` (no such trial, or none done), `tune.refused`, `store.newer`, `quality.poor` (the answer got fewer than half of the questions right), `card.unmonitored`, `card.unread` (the reading failed: there may be a card), `card.busy` (`card`, `used_mib`, `total_mib`, `programs`, `fits_mib` once it is free), `plan.empty`, `need.missing`, `path.wrong` (`why`: `absolute`, `network`, `missing`, `unreadable`, `unwritable`, `file`, `model`, `truncated`, `text`), `request.wrong` (`what`), `request.refused` (`why`), `session.needed`, `internal`. Every code has a sentence in `web/src/i18n/fr.json` and `en.json`, under `fault.<code>`; a test compares the two sides.
+A code is `<area>.<what>`: `engine.start`, `engine.offcard`, `engine.gibberish`, `engine.dies`, `engine.glibc`, `engine.macos` (`found`, `need`), `engine.intel` (a Mac with an Intel chip; `why` is `rosetta` when only the program is made for Intel), `engine.vcruntime`, `engine.download`, `engine.changed`, `model.memory`, `model.ram`, `model.slow`, `think.long` (the winner's thoughts would outlast the Full formula: measured without them), `model.long` (its questions would outlast the Full formula), `model.wrong`, `model.ctx`, `model.missing` (its file is gone), `model.download`, `model.forgets`, `model.cut`, `model.reach`, `disk.room`, `disk.full`, `disk.gone` (the disk of the folder is not plugged in), `pick.open` (a window is already open), `pick.failed`, `net.offline`, `instance.running`, `sandbox.off`, `think.off`, `trial.slept`, `trial.open`, `trial.running` (the model cannot be launched meanwhile), `trial.none`, `trial.nobody`, `trial.budget`, `trial.outdated`, `trial.missing` (no such trial, or none done), `tune.refused`, `store.newer`, `quality.poor` (the answer got fewer than half of the questions right), `card.unmonitored`, `card.unread` (the reading failed: there may be a card), `card.busy` (`card`, `used_mib`, `total_mib`, `programs`, `fits_mib` once it is free), `plan.empty`, `need.missing`, `path.wrong` (`why`: `absolute`, `network`, `missing`, `unreadable`, `unwritable`, `file`, `model`, `truncated`, `text`), `request.wrong` (`what`), `request.refused` (`why`), `session.needed`, `internal`. Every code has a sentence in `web/src/i18n/fr.json` and `en.json`, under `fault.<code>`; a test compares the two sides.

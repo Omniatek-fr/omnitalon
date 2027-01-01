@@ -1,6 +1,7 @@
 package report
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"strings"
@@ -63,7 +64,7 @@ func (n *notes) trial(w store.Whole) {
 			n.line("  fault %s", c.Fault.Line())
 		}
 		for _, row := range c.Configs {
-			n.line("  configuration %d, %s: %s, args %q, %d MiB kept free, %d starts without a result", row.ID, row.Stage, row.Body.Line(), row.Body.Args, row.Body.KeepMiB, row.StartsOpen)
+			n.line("  configuration %d, %s: %s, args %q, %d MiB left to the other programs, fit target %d, %d starts without a result", row.ID, row.Stage, row.Body.Line(), row.Body.Args, row.Body.KeepMiB, cmp.Or(row.Body.FitMiB, row.Body.KeepMiB), row.StartsOpen)
 			if row.Loaded != nil {
 				n.line("    %s\n    command %s", row.Loaded.Line(), strings.Join(row.Loaded.Command, " "))
 			}
