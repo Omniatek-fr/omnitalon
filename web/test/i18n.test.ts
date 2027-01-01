@@ -37,7 +37,7 @@ const RUN = ["engine", "download", "triage", "quality", "tune", "control", "done
 const BUILT: Record<string, readonly string[]> = {
   "step.*": STEPS, "steps.*": ["done", "current", "todo"], "gone.*.title": ["lost", "denied", "quit"], "gone.*.text": ["lost", "denied", "quit"],
   "pc.title.*": ["busy", "card", "ram", "nothing", "unknown", "blind"], "pc.sub.*": ["card", "ram", "integrated", "nothing", "unknown"],
-  "need.*": [...NEEDS, ...LENGTHS, ...PRIORITIES, "alone", "shared"], "need.*.d": [...NEEDS, ...LENGTHS, ...PRIORITIES, "alone", "shared"], "need.for.*": NEEDS, "need.lang.*": ["fr", "en"],
+  "need.*": [...NEEDS, ...LENGTHS, ...PRIORITIES, "alone", "shared"], "need.*.d": [...NEEDS, ...LENGTHS, ...PRIORITIES, "alone", "shared"], "need.for.*": NEEDS, "need.keep.*": ["card", "ram"], "need.lang.*": ["fr", "en"],
   "plan.*": FORMULAS, "plan.*.d": FORMULAS, "plan.fit.*": ["card", "spill", "ram"],
   "run.title.*": [...RUN, "failed"], "run.why.*": RUN, "phase.*": RUN.slice(0, 6), "live.*": ["", "load", "read", "think", "write"],
   "answer.*": ["faster", "fairer"], "answer.where.*": ["card", "spill", "ram"], "shell.*": ["powershell", "cmd", "bash"], "share.title.*": ["card", "problem"],

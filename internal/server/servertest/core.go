@@ -140,6 +140,10 @@ func (c *Core) SetNeed(ctx context.Context, need api.Need) (api.Need, error) {
 	return need, nil
 }
 
+func (c *Core) Keep(ctx context.Context, need api.Need) (api.Keep, error) {
+	return api.Keep{Where: "card", AdvisedMiB: 2048, Choices: []api.KeepChoice{{KeepMiB: 2048, Model: "Gemma 4 12B", SizeMiB: 7067}, {KeepMiB: 4096, Model: "Qwen3.5 4B", SizeMiB: 2613}}}, nil
+}
+
 func (c *Core) Plan(ctx context.Context) (api.Plan, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

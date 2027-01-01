@@ -36,8 +36,24 @@ type Need struct {
 	Shared   bool   `json:"shared"`    // the PC is used for something else meanwhile
 	Formula  string `json:"formula"`   // "express" | "full" | "night"
 	TestLang string `json:"test_lang"` // "fr" | "en"
+	// KeepMiB is the memory left to the other programs of a shared PC; 0: the one that this PC advises. A trial holds the real one.
+	KeepMiB int `json:"keep_mib"`
 	// Processor leaves the card alone: other programs hold it, or it is too small.
 	Processor bool `json:"processor"`
+}
+
+// Keep is what the user may leave to the other programs of a shared PC.
+type Keep struct {
+	Where      string       `json:"where"` // "card" | "ram": the memory it is taken from; on a Mac "card" is the whole memory
+	AdvisedMiB int          `json:"advised_mib"`
+	Choices    []KeepChoice `json:"choices"` // smallest first, the advised one among them
+}
+
+// KeepChoice is an amount and its effect.
+type KeepChoice struct {
+	KeepMiB int    `json:"keep_mib"`
+	Model   string `json:"model"`    // the biggest of the list that fits whole, "" when none does
+	SizeMiB int    `json:"size_mib"` // of its weights
 }
 
 // Plan is step 3.

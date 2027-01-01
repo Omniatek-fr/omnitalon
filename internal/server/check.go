@@ -82,6 +82,9 @@ func checkNeed(n api.Need) error {
 			return wrong(answer.name, nil)
 		}
 	}
+	if n.KeepMiB < 0 {
+		return wrong("keep_mib", nil)
+	}
 	return nil
 }
 

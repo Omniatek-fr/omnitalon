@@ -28,7 +28,10 @@ export type Priority = (typeof PRIORITIES)[number];
 export type Formula = (typeof FORMULAS)[number];
 export type Need = {
   need: NeedID | ""; length: Length | ""; priority: Priority | ""; shared: boolean; formula: Formula | ""; test_lang: "fr" | "en" | ""; processor: boolean;
+  keep_mib: number;
 };
+export type KeepChoice = { keep_mib: number; model: string; size_mib: number };
+export type Keep = { where: "card" | "ram"; advised_mib: number; choices: KeepChoice[] | null };
 
 export type Offer = {
   id: string; name: string; quant: string; arch: string; repo?: string; revision?: string;
@@ -130,6 +133,7 @@ export const api = {
   pc: () => call<PC>("GET", "pc"),
   readPC: () => call<PC>("POST", "pc/read"),
   need: () => call<Need>("GET", "need"),
+  keep: (need: string, length: string) => call<Keep>("GET", `need/keep${query({ need, length })}`),
   setNeed: (n: Need) => call<Need | undefined>("PUT", "need", n),
   plan: () => call<Plan>("GET", "plan"),
   addModel: (path: string) => call<Plan>("POST", "plan/models", { path }),

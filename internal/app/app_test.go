@@ -24,6 +24,7 @@ import (
 	"github.com/Omniatek-fr/omnitalon/internal/models"
 	"github.com/Omniatek-fr/omnitalon/internal/store"
 	"github.com/Omniatek-fr/omnitalon/internal/trial"
+	"github.com/Omniatek-fr/omnitalon/internal/trial/demo"
 )
 
 func TestChoose(t *testing.T) {
@@ -114,6 +115,70 @@ func TestNothingFits(t *testing.T) {
 			if p, err := a.Plan(t.Context()); err != nil || len(p.Problems) != 0 || len(p.Models) == 0 || p.Models[0].Fit != "ram" {
 				t.Errorf("%s, on the processor: %+v %v", c.name, p, err)
 			}
+		}
+	}
+}
+
+// The amount that a shared Mac leaves to the other programs is the same in the plan, in the trial and in the launch.
+func TestKeepIsTheSameEverywhere(t *testing.T) {
+	offers, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := hardware.Machine{OS: "darwin", CPU: "Apple M2 Max", RAMTotalMiB: 65536, RAMFreeMiB: 30000, DiskFreeMiB: 500000, Monitored: true,
+		Cards: []hardware.Card{{ID: "apple", Kind: hardware.Unified, TotalMiB: 49152, FreeMiB: 30000}}}
+	for asked, keep := range map[int]int{0: 8192, 12288: 12288} {
+		a, _ := bare(t)
+		a.offers, a.pc, a.readAt, a.probed, a.launcher = offers, m, time.Now(), time.Now(), &launch.Launcher{}
+		deps := demo.Deps(0)
+		deps.Machine = func(context.Context) hardware.Machine { return m }
+		bench := deps.Bench.(*demo.Bench)
+		var started []measure.Config
+		bench.OnLoad = func(_ context.Context, c measure.Config) error { started = append(started, c); return nil }
+		bench.Profiles = map[string]demo.Profile{}
+		for _, o := range offers {
+			bench.Profiles[o.ID] = demo.Profile{SizeMiB: o.WeightsMiB(), Read: 1000, Write: 40, Right: 0.9}
+		}
+		if a.runner, err = trial.New(a.store, deps); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.SetNeed(t.Context(), api.Need{Need: "chat", Shared: true, KeepMiB: asked, Formula: "express"}); err != nil {
+			t.Fatal(err)
+		}
+		p, err := a.Plan(t.Context())
+		if err != nil || len(p.Models) == 0 {
+			t.Fatalf("%+v %v", p, err)
+		}
+		for _, x := range p.Models {
+			if x.NeedMiB > m.RAMFreeMiB-keep {
+				t.Errorf("%s needs %d MiB", x.Offer.ID, x.NeedMiB)
+			}
+		}
+		if err := a.begin(p); err != nil {
+			t.Fatal(err)
+		}
+		for end := time.Now().Add(time.Minute); a.runner.Run().State != "done"; time.Sleep(10 * time.Millisecond) {
+			if run := a.runner.Run(); run.State != "running" || time.Now().After(end) {
+				t.Fatalf("%+v", run)
+			}
+		}
+		target := 49152 - (m.RAMFreeMiB - keep) // the engine sees the limit of the card only
+		for _, c := range started {
+			if c.KeepMiB != keep || c.FitMiB != target {
+				t.Errorf("asked %d: started with %d and a target of %d, want %d and %d", asked, c.KeepMiB, c.FitMiB, keep, target)
+			}
+		}
+		if text, err := a.Command(t.Context(), 0, "bash"); err != nil || !strings.Contains(text, "--fit-target "+strconv.Itoa(target)+" ") {
+			t.Errorf("the launch: %s, %v", text, err)
+		}
+		if answer, err := a.Answer(t.Context(), 0); err != nil || answer.Need.KeepMiB != keep {
+			t.Errorf("the answer: %+v, %v", answer.Need, err)
+		}
+		if text, _, err := a.Share(t.Context(), 0, "card", "en"); err != nil || !strings.Contains(text, "Left to the other programs: "+strconv.Itoa(keep)+" MiB") {
+			t.Errorf("the card: %s, %v", text, err)
+		}
+		if k := keepOf(m, p.Need, offers); k.AdvisedMiB != 8192 || k.Choices[0].KeepMiB != 2048 || k.Choices[0].SizeMiB < k.Choices[len(k.Choices)-1].SizeMiB {
+			t.Errorf("%+v", k)
 		}
 	}
 }

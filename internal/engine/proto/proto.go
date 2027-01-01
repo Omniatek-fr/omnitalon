@@ -27,7 +27,7 @@ type Settings struct {
 	Think     string         `json:"think"`
 	Sampling  map[string]any `json:"sampling"`
 	ExtraArgs []string       `json:"extra_args"`
-	KeepMiB   int            `json:"keep_mib"` // card memory left free (--fit-target); 0: the engine's own margin
+	KeepMiB   int            `json:"keep_mib"` // --fit-target: memory that the card must still report as free; 0: the engine's own margin
 }
 
 // Job describes one server to start.

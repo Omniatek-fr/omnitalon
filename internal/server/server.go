@@ -229,6 +229,14 @@ func (s *Server) routes() http.Handler {
 		return core.SetNeed(ctx, need)
 	})
 
+	route("GET", "need/keep", func(ctx context.Context, r *http.Request) (any, error) {
+		need := api.Need{Need: r.URL.Query().Get("need"), Length: r.URL.Query().Get("length")}
+		if err := checkNeed(need); err != nil {
+			return nil, err
+		}
+		return core.Keep(ctx, need)
+	})
+
 	route("GET", "plan", func(ctx context.Context, r *http.Request) (any, error) { return core.Plan(ctx) })
 	route("POST", "plan/models", func(ctx context.Context, r *http.Request) (any, error) {
 		body, err := decode[pathBody](r)

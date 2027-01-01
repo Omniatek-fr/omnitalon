@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Omniatek-fr/omnitalon/internal/api"
 	"github.com/Omniatek-fr/omnitalon/internal/fault"
 	"github.com/Omniatek-fr/omnitalon/internal/measure"
 	"github.com/Omniatek-fr/omnitalon/internal/models"
@@ -102,7 +103,9 @@ func (a *App) Calibrate(ctx context.Context, model, need, lang string, ctxTokens
 	if err := a.record(offer, paths, ours); err != nil {
 		return c, err
 	}
-	loaded, err := a.bench.Load(ctx, measure.Config{ModelID: offer.ID, Files: paths, Variant: c.Variant, Ctx: ctxTokens, Think: think, Sampling: offer.Sampling, KeepMiB: 1024})
+	keep := trial.KeepMiB(api.Need{}, m)
+	loaded, err := a.bench.Load(ctx, measure.Config{ModelID: offer.ID, Files: paths, Variant: c.Variant, Ctx: ctxTokens, Think: think, Sampling: offer.Sampling,
+		KeepMiB: keep, FitMiB: models.FitTarget(m, keep)})
 	if err != nil {
 		return c, err
 	}

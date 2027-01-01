@@ -256,10 +256,11 @@ func (a *App) PC(ctx context.Context, again bool) (api.PC, error) {
 		return api.PC{}, a.failed(err)
 	}
 	pc := api.PC{Machine: m, Present: present, Folder: a.settings().Folder, Hosts: hosts(runtime.GOOS), Version: a.version, Warnings: hardware.Busy(m)}
-	pc.FitsMiB, pc.Where = models.FitsMiB(m, 8192, keepMiB(api.Need{}))
+	alone := trial.KeepMiB(api.Need{}, m)
+	pc.FitsMiB, pc.Where = models.FitsMiB(m, 8192, alone)
 	for i := range pc.Warnings {
 		if f := &pc.Warnings[i]; f.Code == "card.busy" && f.Params["card"] == m.Best().Name && m.Best().FreeMiB >= 0 {
-			held(f, m, 8192, keepMiB(api.Need{}))
+			held(f, m, 8192, alone)
 		}
 	}
 	return pc, nil

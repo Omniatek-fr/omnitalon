@@ -122,6 +122,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .choices.cards .choices-in { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); } .choices.cards .choice { align-items: flex-start; gap: 10px; } .choices.cards .choice input { margin-top: 3px; }
 .choices.inline .choices-in { display: inline-flex; flex-wrap: wrap; } .choices.inline .choice { padding: 7px 13px; gap: 8px; }
 .need-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 24px 36px; align-items: start; } .need-grid .choices.rows .choice { min-height: 68px; }
+.keep { display: grid; gap: 7px; margin-top: 12px; } .keep select { max-width: 260px; }
 
 .switch-line { display: flex; gap: 14px; align-items: flex-start; } .switch-line .tag { margin-left: 6px; } .switch-line p { margin-top: 3px; }
 .switch { flex: none; position: relative; width: 46px; height: 26px; margin-top: 1px; border-radius: 999px; border: 1px solid var(--edge); background: var(--panel-2); cursor: pointer; padding: 0; transition: background .2s, border-color .2s; }

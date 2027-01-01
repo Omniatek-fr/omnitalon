@@ -34,7 +34,7 @@ If one of the lines that are not verified is your PC, your report is worth a lot
 ## What it does
 
 1. **Your PC.** Reads the graphics card, the memory, the disk and the programs that use the card.
-2. **Your need.** Four questions: the use (chat, documents, code, tools, reasoning), the length of your texts, what matters most, and whether the PC is shared meanwhile.
+2. **Your need.** Four questions: the use (chat, documents, code, tools, reasoning), the length of your texts, what matters most, and whether the PC is shared meanwhile. A shared PC leaves memory to its other programs: 2 GB of a graphics card, an eighth of the memory of a Mac (2 GB at least), a quarter of the memory of a PC without a card. You can change this amount.
 3. **The plan.** Models that fit, with the reason of each choice, its size and the time it will take. Remove one, or add a GGUF file you already have.
 4. **The trials.** They can be stopped and resumed. When the program is killed in the middle, the measures already made stay.
 5. **Your answer.** Launch the model and chat, create a shortcut, copy the command, use its OpenAI-compatible address, or export it to Ollama or LM Studio.
@@ -187,7 +187,7 @@ Si une des lignes non vérifiées est ton PC, ton retour compte beaucoup : voir 
 ## Ce qu'il fait
 
 1. **Ton PC.** Il lit la carte graphique, la mémoire, le disque et les programmes qui occupent la carte.
-2. **Ton besoin.** Quatre questions : l'usage (discuter, documents, code, outils, raisonner), la longueur des textes, ta priorité, et si le PC sert à autre chose pendant ce temps.
+2. **Ton besoin.** Quatre questions : l'usage (discuter, documents, code, outils, raisonner), la longueur des textes, ta priorité, et si le PC sert à autre chose pendant ce temps. Un PC partagé laisse de la mémoire à ses autres programmes : 2 Go d'une carte graphique, un huitième de la mémoire d'un Mac (2 Go au moins), un quart de la mémoire d'un PC sans carte. Tu peux changer cette quantité.
 3. **Le plan.** Des modèles qui tiennent, avec la raison de chaque choix, sa taille et le temps prévu. Tu peux en retirer un, ou ajouter un fichier GGUF que tu possèdes.
 4. **Les essais.** Tu peux les arrêter et les reprendre. Si le programme est tué en plein milieu, les mesures déjà faites restent.
 5. **Ta réponse.** Lance le modèle et discute, crée un raccourci, copie la commande, utilise son adresse compatible OpenAI, ou exporte-le vers Ollama ou LM Studio.

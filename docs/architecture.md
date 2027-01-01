@@ -88,7 +88,19 @@ A tester sends one text file, that `report.Build` writes for the pages and for `
 
 ## Plan
 
-`app.Plan` takes `models.Pick`, cuts it to the size of the formula, and adds the files of the user. When nothing fits, the problem says what holds the card and what it could hold once free; `processor` and `shorter` are among its values when the processor, or shorter texts, leave a model to try. `Need.processor` leaves the card alone. The time of the downloads comes from the speed of the last one; when there is none, three seconds are measured on the start of the first model. The testing time is computed from the bandwidth of the memory: it is an estimate until the trial has measures.
+`app.Plan` takes `models.Pick`, cuts it to the size of the formula, and adds the files of the user. When nothing fits, the problem says what holds the card and what it could hold once free; `processor` and `shorter` are among its values when the processor, or shorter texts, leave a model to try. `Need.processor` leaves the card alone.
+
+What stays for the other programs is `models.KeepMiB`, called through `trial.KeepMiB(need, machine)` by the plan and by the trial. It depends on the size of the memory, never on what is free now.
+
+| Memory used | Alone | Shared: advised | Shared: least to most |
+|---|---|---|---|
+| dedicated card | 1 GiB of the card | 2 GiB of the card | 2 GiB to half of the card |
+| Mac | 2 GiB of the available memory | an eighth of the memory, 2 GiB at least | 2 GiB to half of the memory |
+| PC without a card | 4 GiB of the available memory, or a quarter of a small one | a quarter of the memory | what Alone leaves, to half of the memory |
+
+`Need.keep_mib` is the choice of the user, 0 for the advised amount. A trial keeps the real one in its need and in its configurations; a shared trial older than this field had 2 GiB. The engine gets it as `--fit-target` (`models.FitTarget`), and the launch repeats the line that was measured. `GET need/keep` gives the amounts to choose from, with the biggest model that still fits whole.
+
+The time of the downloads comes from the speed of the last one; when there is none, three seconds are measured on the start of the first model. The testing time is computed from the bandwidth of the memory: it is an estimate until the trial has measures.
 
 Only the hosts of `app.hosts` are contacted, to download, and only from the plan onwards. There is no search for updates yet: `check_updates` is kept for it.
 
@@ -97,7 +109,8 @@ Only the hosts of `app.hosts` are contacted, to download, and only from the plan
 The chip of a Mac is a card of kind `unified`: it computes from the memory of the PC, up to the limit that macOS gives it. That limit is its `total_mib`; its `free_mib` is the limit or the available memory, whichever is lower. `Card.Usable` says whether models compute on a card, dedicated or unified.
 
 - Nothing spills on a Mac: what stays out of the card would be in the same memory. A model that fits is `card`, and a start that leaves a part of it out is refused with `model.memory`.
-- The available memory is the free, file-backed and purgeable pages of `vm_stat`. A model must leave 1 GiB of it, below which a measure stops, besides what the need keeps for the other programs.
+- The available memory is the free, file-backed and purgeable pages of `vm_stat`. A model has two bounds: the limit of the chip less 1 GiB, and the available memory less what the need keeps. A measure stops when less than 1 GiB is available.
+- llama.cpp sees the first bound only: Metal reports the limit as free memory, whatever the other programs hold. The `--fit-target` of a Mac is therefore the limit less the lower of the two bounds.
 - One archive holds both variants, `metal` and `cpu`. The second one starts with `--device none`.
 - The interface takes the sentence `mac.<key>` in place of `<key>` when there is one, and says Mac for PC in the others. `words` does the same in the terminal.
 
@@ -114,6 +127,7 @@ JSON under `/api/v1`. Types: `internal/api/api.go`, mirrored by `web/src/api.ts`
 | `POST session` `{token}` | sets the cookie |
 | `GET pc`, `POST pc/read` | `PC` (read again) |
 | `GET need`, `PUT need` | `Need` |
+| `GET need/keep?need=&length=` | `Keep`: the amounts that a shared PC may leave to the other programs, for this use and this length. Both may be missing |
 | `GET plan` | `Plan` for the current need |
 | `POST plan/models` `{path}` | adds a GGUF of the user: `Plan` |
 | `DELETE plan/models?id=`, `POST plan/models/restore?id=` | `Plan` |

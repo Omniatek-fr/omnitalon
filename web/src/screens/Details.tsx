@@ -115,6 +115,7 @@ function Conditions({ a, command }: { a: Answer; command: string[] }) {
     [t("details.cond.ctx"), <>{t("unit.tokens", { x: num(a.ctx) })} <Help id="ctx" /></>],
     [t("details.cond.settings"), settings(w.settings)],
     [t("details.cond.think"), t(w.think ? "details.cond.think.on" : "details.cond.think.off")],
+    [t("need.keep"), a.need.shared && a.need.keep_mib ? size(a.need.keep_mib) : ""],
     [t("details.cond.formula"), a.need.formula ? t(`plan.${a.need.formula}`) : ""],
     [t("details.cond.lang"), a.need.test_lang ? t(`need.lang.${a.need.test_lang}`) : ""],
     [t("details.cond.bank"), a.bank],

@@ -4,7 +4,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DONE, SCENARIOS, defaults, details, makeAnswer, makeRun, TRIAGED } from "./scenarios.mjs";
+import { DONE, SCENARIOS, defaults, details, keepOf, makeAnswer, makeRun, TRIAGED } from "./scenarios.mjs";
 
 const CSP = "default-src 'self'; frame-ancestors 'none'";
 const sessions = new Map();
@@ -67,6 +67,7 @@ async function route(st, req, res, path, q, body) {
     case "GET pc": return ok(st.pc);
     case "POST pc/read": await new Promise((r) => setTimeout(r, 400)); return ok(st.pc);
     case "GET need": return st.need ? ok(st.need) : fail(409, "need.missing");
+    case "GET need/keep": return ok(keepOf(st.pc.machine, q.get("length")));
     case "PUT need": st.need = body; st.plan.need = body; return ok(body);
     case "GET plan": return st.need ? ok({ ...st.plan, need: st.need }) : fail(409, "need.missing");
     case "POST plan/models": {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -273,7 +274,7 @@ func (s starter) Start(ctx context.Context, c measure.Config) (*measure.Server, 
 		think = "on"
 	}
 	job := proto.Job{ID: "trial", Engine: proto.Engine{Kind: "llamacpp", ServerPath: bin}, Model: proto.Model{Path: c.Files[0]},
-		Settings: proto.Settings{Ctx: c.Ctx, Parallel: 1, Think: think, Sampling: c.Sampling, KeepMiB: c.KeepMiB,
+		Settings: proto.Settings{Ctx: c.Ctx, Parallel: 1, Think: think, Sampling: c.Sampling, KeepMiB: cmp.Or(c.FitMiB, c.KeepMiB),
 			ExtraArgs: slices.Concat(strings.Fields(os.Getenv(EngineArgsVariable)), engine.Variant(c.Variant).Options(), c.Args)}}
 	srv, err := llamacpp.Start(ctx, job, s.app.logFile("engine"))
 	if err != nil {

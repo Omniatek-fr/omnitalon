@@ -18,6 +18,7 @@ type Core interface {
 
 	Need(ctx context.Context) (api.Need, error)
 	SetNeed(ctx context.Context, need api.Need) (api.Need, error)
+	Keep(ctx context.Context, need api.Need) (api.Keep, error) // for the use and the length of need, which may be missing
 
 	Plan(ctx context.Context) (api.Plan, error)
 	AddModel(ctx context.Context, path string) (api.Plan, error) // path: an existing GGUF file of the user
