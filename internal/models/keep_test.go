@@ -23,6 +23,7 @@ func TestKeepMiB(t *testing.T) {
 		{"Mac 48 GB", apple(48), 2048, 2, 6, 24, 2},
 		{"Mac 64 GB", apple(64), 2048, 2, 8, 32, 2},
 		{"Mac 128 GB", apple(128), 2048, 2, 16, 64, 2},
+		{"Mac 64 GB, processor alone", hardware.Machine{OS: "darwin", RAMTotalMiB: 64 << 10}, 4096, 2, 8, 32, 2},
 		{"card 8 GB", machine(8188, 7500, 32768), 1024, 2, 2, 4, 2},
 		{"card 24 GB", machine(24564, 24000, 65536), 1024, 2, 2, 12, 2},
 		{"no card, 8 GB", machine(0, 0, 7900), 1975, 2, 2, 4, 2}, // a PC reports a little less than its size

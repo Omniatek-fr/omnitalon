@@ -16,13 +16,13 @@ type KeepRange struct{ Least, Advised, Most int }
 func RangeOf(m hardware.Machine) KeepRange {
 	r, total := KeepRange{sharedMiB, sharedMiB, 0}, m.RAMTotalMiB
 	switch c := m.Best(); {
+	case m.OS == "darwin": // also when the need leaves its card alone: the memory is the same, and so is the amount shown
+		r.Advised = max(sharedMiB, wholeGiB(total/8))
 	case c == nil:
 		// A quarter, where a Mac keeps an eighth: the models that a processor runs fast enough are small, so the room costs
 		// little, and an eighth would be less than what a PC always keeps for itself (ownMiB).
 		r.Least = max(sharedMiB, (ownMiB(total)+1023)>>10<<10)
 		r.Advised = max(r.Least, wholeGiB(total/4))
-	case c.Kind == hardware.Unified:
-		r.Advised = max(sharedMiB, wholeGiB(total/8))
 	default:
 		total = c.TotalMiB
 	}

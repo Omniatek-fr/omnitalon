@@ -28,7 +28,7 @@ export default function NeedScreen({ onNeed }: { onNeed: (n: Need) => void }) {
   const amounts = keep?.choices ?? [], kept = amounts.filter((c) => c.keep_mib <= (need.keep_mib || keep!.advised_mib)).at(-1) ?? amounts[0];
   const next = () => {
     if (!need.need) { setMissed(true); document.querySelector<HTMLInputElement>(".need-grid input")?.focus(); return; }
-    void save.run(async () => { const n = { ...need, keep_mib: kept && kept.keep_mib !== keep!.advised_mib ? kept.keep_mib : 0 }; await api.setNeed(n); onNeed(n); go("plan"); });
+    void save.run(async () => { const n = { ...need, keep_mib: !kept ? need.keep_mib : kept.keep_mib === keep!.advised_mib ? 0 : kept.keep_mib }; await api.setNeed(n); onNeed(n); go("plan"); });
   };
   return (
     <Page title={t("need.title")} sub={t("need.sub")}

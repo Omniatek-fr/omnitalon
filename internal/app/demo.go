@@ -88,6 +88,7 @@ func (d *Demo) models(ids []string) ([]api.Present, error) {
 // fits tells whether an invented model still leaves the amount that the need keeps. The one with experts always overflows.
 func (d *Demo) fits(o models.Offer, need api.Need) bool {
 	m := demo.Machine()
+	need.Processor = false // the invented models are on the card in any case
 	return o.Experts || models.Fits(m, o, ctxOf(api.Need{}), trial.KeepMiB(need, m)).Code != "no"
 }
 

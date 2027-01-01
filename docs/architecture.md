@@ -90,7 +90,7 @@ A tester sends one text file, that `report.Build` writes for the pages and for `
 
 `app.Plan` takes `models.Pick`, cuts it to the size of the formula, and adds the files of the user. When nothing fits, the problem says what holds the card and what it could hold once free; `processor` and `shorter` are among its values when the processor, or shorter texts, leave a model to try. `Need.processor` leaves the card alone.
 
-What stays for the other programs is `models.KeepMiB`, called through `trial.KeepMiB(need, machine)` by the plan and by the trial. It depends on the size of the memory, never on what is free now.
+What stays for the other programs is `models.KeepMiB`, called through `trial.KeepMiB(need, machine)` by the plan and by the trial. It depends on the size of the memory, never on what is free now. With `Need.processor`, a PC counts as one without a card; a Mac keeps its eighth, as its memory is the same.
 
 | Memory used | Alone | Shared: advised | Shared: least to most |
 |---|---|---|---|
